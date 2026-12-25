@@ -32,7 +32,7 @@ const Store = (() => {
     save(s) { s.updated = Date.now(); save(s); push(s); },
     keep: save,
     async connect(get, onRemote) { const r = window.claude?.use ? claudeRemote : serverRemote; try { await r.connect(get, onRemote); } catch {} },
-    async logout() { await fetch('/api/logout', { method: 'POST' }); try { localStorage.removeItem(KEY); } catch {} location.reload(); }
+    async logout() { await window.Reminder?.leave(); await fetch('/api/logout', { method: 'POST' }); try { localStorage.removeItem(KEY); } catch {} location.reload(); }
   };
   async function push(s) {
     if (!remote) return;
