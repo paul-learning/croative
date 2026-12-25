@@ -53,6 +53,10 @@ Vorher wird die Datenbank gesichert. Die neue Version wird erst probeweise gesta
 
 Nicht ausführen: `docker compose down -v`. Das `-v` löscht die Volumes samt Lernstand.
 
+## Tägliche Erinnerung
+
+Unter Einstellungen „Tägliche Erinnerung“ stellst du eine Uhrzeit ein und erlaubst einmal Benachrichtigungen. Der Server schickt sie über Web-Push, ein Firebase-Konto ist nicht nötig. Hast du an dem Tag schon geübt, bleibt es still. Das Schlüsselpaar dafür entsteht beim ersten Start und liegt nur in der Datenbank auf dem Server. Die Nachricht selbst läuft nicht über Google: Der Push ist leer, den Text holt das Handy direkt vom Server.
+
 ## Sicherung
 
 Der Server legt täglich eine Kopie an und behält 14 Tage. Auf deinen Rechner holst du sie so:
@@ -76,3 +80,7 @@ Aus einem privaten Repo holst du Updates mit einem Deploy key, der nur lesen dar
 Der Kurs steht in `public/course.js`. Bestehende `id`s nie ändern, daran hängt der Fortschritt. Fehlende Aufnahmen erzeugt `tools/ton.py`, danach prüft `node tools/texte.js --pruefen`, ob alles da ist.
 
 Stimmen: Supertonic 3, Supertone Inc.
+
+## Tests
+
+`node --test test/*.test.js` und `node tools/texte.js --pruefen`

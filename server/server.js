@@ -2,6 +2,7 @@
 // Die Datenbank liegt in DATA_DIR, nie im Repo. git pull fasst sie nicht an.
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
 const { DatabaseSync } = require('node:sqlite');
+const reminder = require('./reminder.js');
 const PORT = +(process.env.PORT || 8080), PUBLIC = path.join(__dirname, '..', 'public');
 const DATA = path.resolve(process.env.DATA_DIR || path.join(__dirname, '..', 'data')), BACKUPS = path.join(DATA, 'backups');
 fs.mkdirSync(BACKUPS, { recursive: true });
@@ -14,7 +15,8 @@ const MIGRATIONS = [`
   CREATE TABLE sessions (token TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires INTEGER NOT NULL);
   CREATE TABLE progress (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, version INTEGER NOT NULL, state TEXT NOT NULL, updated INTEGER NOT NULL);`,
   // Wer zuerst angelegt wurde, darf Updates einspielen.
-  `ALTER TABLE users ADD COLUMN admin INTEGER NOT NULL DEFAULT 0; UPDATE users SET admin=1 WHERE id=(SELECT MIN(id) FROM users);`];
+  `ALTER TABLE users ADD COLUMN admin INTEGER NOT NULL DEFAULT 0; UPDATE users SET admin=1 WHERE id=(SELECT MIN(id) FROM users);`,
+  reminder.SCHEMA];
 function backup(tag) {
   const f = path.join(BACKUPS, `${tag}.db`); if (fs.existsSync(f)) return;
   db.exec(`VACUUM INTO '${f.replace(/'/g, "''")}'`);
@@ -23,7 +25,13 @@ function backup(tag) {
 }
 const have = db.prepare('PRAGMA user_version').get().user_version;
 if (have && have < MIGRATIONS.length) backup('vor-schema-' + MIGRATIONS.length);
-for (let i = have; i < MIGRATIONS.length; i++) db.exec(`BEGIN; ${MIGRATIONS[i]}; PRAGMA user_version=${i + 1}; COMMIT;`);
+for (let i = have; i < MIGRATIONS.length; i++) {
+  // Einzeln ausführen, damit ein Kommentar im Schema niemals das COMMIT verschluckt.
+  db.exec('BEGIN IMMEDIATE');
+  try { db.exec(MIGRATIONS[i]); db.exec(`PRAGMA user_version=${i + 1}`); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
+}
+
+const remind = reminder(db);
 
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 const hash = (pw, salt) => new Promise((ok, no) => crypto.scrypt(pw, salt, 64, (e, k) => e ? no(e) : ok(k)));
@@ -38,7 +46,7 @@ async function setUser(name) {
 }
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mp3': 'audio/mpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
-const OPEN = new Set(['/login.html', '/icon.svg', '/icon-192.png', '/icon-512.png', '/icon-maskable.png', '/manifest.webmanifest']);
+const OPEN = new Set(['/login.html', '/sw.js', '/icon.svg', '/icon-192.png', '/icon-512.png', '/icon-maskable.png', '/manifest.webmanifest']);
 const send = (res, code, body, head = {}) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store', ...head }); res.end(typeof body === 'string' ? body : JSON.stringify(body)); };
 const body = (req, max) => new Promise((ok, no) => { const b = []; let n = 0; req.on('data', c => { n += c.length; if (n > max) { no(Object.assign(new Error('zu groß'), { code: 413 })); req.destroy(); } else b.push(c); }); req.on('end', () => { try { ok(JSON.parse(Buffer.concat(b).toString())); } catch { no(Object.assign(new Error('kein JSON'), { code: 400 })); } }); req.on('error', no); });
 const token = req => /(?:^|;\s*)sid=([\w-]+)/.exec(req.headers.cookie || '')?.[1];
@@ -104,6 +112,11 @@ async function handle(req, res) {
     if (!u) return send(res, 401, { error: 'Nicht angemeldet' });
     if (p === '/api/logout' && req.method === 'POST') { db.prepare('DELETE FROM sessions WHERE token=?').run(sha(token(req))); return send(res, 200, { ok: true }, { 'set-cookie': cookie(req, '', 0) }); }
     if (p === '/api/update' || p.startsWith('/api/update/')) return update(req, res, u, p);
+    if (p === '/api/reminder' || p.startsWith('/api/reminder/')) {
+      if (req.method !== 'GET' && !json) return send(res, 415, {});
+      const own = `${req.headers['x-forwarded-proto'] === 'http' ? 'http' : 'https'}://${req.headers.host}`;
+      return send(res, ...await remind.api(req.method, p.slice(13), u, req.method === 'GET' ? null : await body(req, 4000), own));
+    }
     if (p === '/api/progress') {
       const row = db.prepare('SELECT version, state FROM progress WHERE user_id=?').get(u.id), now = { user: u.name, version: row?.version || 0, state: row ? JSON.parse(row.state) : null };
       if (req.method === 'GET') return send(res, 200, now);
@@ -140,6 +153,7 @@ else {
   const daily = () => { try { backup(new Date().toISOString().slice(0, 10)); } catch (e) { console.error('Sicherung fehlgeschlagen:', e.message); } };
   daily(); setInterval(daily, 36e5).unref();
   const srv = http.createServer((q, r) => handle(q, r).catch(e => { if (!e.code && !(e instanceof URIError)) console.error(e); if (!r.headersSent) send(r, e instanceof URIError ? 400 : typeof e.code === 'number' ? e.code : 500, { error: 'Fehler' }); }));
+  remind.start();
   srv.listen(PORT, () => console.log(`Kroatisch läuft auf Port ${PORT}, Daten in ${DATA}`));
   for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { srv.close(() => { db.close(); process.exit(0); }); srv.closeIdleConnections(); setTimeout(() => process.exit(0), 3000).unref(); });
 }
