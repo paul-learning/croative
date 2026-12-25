@@ -39,3 +39,15 @@ window.Updates = (() => {
   }
   draw(); return { draw };
 })();
+
+// Bereich „Als App“: Chrome meldet mit beforeinstallprompt, dass sich die Seite installieren lässt.
+window.Install = () => {
+  const box = document.getElementById('inst'); if (!box || matchMedia('(display-mode: standalone)').matches) return;
+  const h = document.createElement('h2'), p = document.createElement('p'); h.textContent = 'Als App auf dem Handy';
+  p.textContent = 'Mit eigenem Symbol und ohne Browserleiste.'; box.replaceChildren(h, p);
+  if (window.installEvent) {
+    const b = document.createElement('button'); b.className = 'cta'; b.id = 'install'; b.textContent = 'Auf dem Handy installieren'; box.append(b);
+    b.onclick = async () => { const e = window.installEvent; window.installEvent = null; await e.prompt(); await e.userChoice; window.Install(); };
+  } else p.textContent += ' Tippe in Chrome oben oder unten rechts auf die drei Punkte und dann auf „Zum Startbildschirm hinzufügen“.';
+};
+window.Install();

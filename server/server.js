@@ -37,8 +37,8 @@ async function setUser(name) {
   console.log(`Name: ${name}\nPasswort: ${pw}\nDer Lernstand bleibt unverändert. Erneut aufrufen setzt ein neues Passwort.`);
 }
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mp3': 'audio/mpeg', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
-const OPEN = new Set(['/login.html', '/icon.svg', '/manifest.webmanifest']);
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mp3': 'audio/mpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
+const OPEN = new Set(['/login.html', '/icon.svg', '/icon-192.png', '/icon-512.png', '/icon-maskable.png', '/manifest.webmanifest']);
 const send = (res, code, body, head = {}) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store', ...head }); res.end(typeof body === 'string' ? body : JSON.stringify(body)); };
 const body = (req, max) => new Promise((ok, no) => { const b = []; let n = 0; req.on('data', c => { n += c.length; if (n > max) { no(Object.assign(new Error('zu groß'), { code: 413 })); req.destroy(); } else b.push(c); }); req.on('end', () => { try { ok(JSON.parse(Buffer.concat(b).toString())); } catch { no(Object.assign(new Error('kein JSON'), { code: 400 })); } }); req.on('error', no); });
 const token = req => /(?:^|;\s*)sid=([\w-]+)/.exec(req.headers.cookie || '')?.[1];

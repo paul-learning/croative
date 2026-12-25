@@ -150,10 +150,10 @@ const V = {
     return `<section class="page"><div class="in"><h1>Einstellungen</h1><h2>Tagesziel</h2><div class="seg">${[[15, 'Entspannt'], [30, 'Normal'], [60, 'Ehrgeizig']].map(([n, t]) => `<button id="goal-${n}" data-goal="${n}" aria-pressed="${S.opts.goal === n}">${t}<small>${n} XP</small></button>`).join('')}</div>
     <h2>Spiel</h2><label class="sw">Herzen: Fehler kosten ein Leben<input type="checkbox" id="o-hearts" data-opt="hearts" ${S.opts.hearts ? 'checked' : ''}></label><label class="sw">Töne bei richtig und falsch<input type="checkbox" id="o-sound" data-opt="sound" ${S.opts.sound ? 'checked' : ''}></label>
     <h2>Lernstand</h2><p>${Store.status === 'konto' ? Store.user ? `Angemeldet als ${esc(Store.user)}. Wird auf deinem Server gespeichert und ist auf allen Geräten gleich.` : 'Wird in deinem Claude-Konto gespeichert und ist auf allen Geräten gleich.' : 'Liegt gerade nur in diesem Browser. Sobald die Verbindung zu deinem Konto steht, wird er dort gesichert.'}</p><details><summary>Lernstand auf eine andere Installation mitnehmen</summary><p>Dort kopieren, hier einfügen. Vorhandener Fortschritt bleibt erhalten.</p><textarea id="code" rows="3" aria-label="Lernstand als Text"></textarea><button class="plain" id="exp" data-exp>Meinen Stand kopieren</button> <button class="plain" id="imp" data-imp>Eingefügten Stand übernehmen</button><p id="io" role="status"></p></details>${Store.user ? '<button class="plain" id="logout" data-logout>Abmelden</button> ' : ''}<button class="plain" id="reset" data-reset>${armed ? 'Wirklich alles löschen? Noch einmal tippen' : 'Von vorn beginnen'}</button>
-    <div id="upd"></div><h2>Über die Stimmen</h2><p>Alle Aufnahmen sind mit Supertonic 3 (Supertone Inc.) künstlich erzeugt und können kleine Betonungsfehler haben. Im Zweifel hat die Familie recht.</p></div></section>`;
+    <div id="inst"></div><div id="upd"></div><h2>Über die Stimmen</h2><p>Alle Aufnahmen sind mit Supertonic 3 (Supertone Inc.) künstlich erzeugt und können kleine Betonungsfehler haben. Im Zweifel hat die Familie recht.</p></div></section>`;
   }
 };
-function render() { app.innerHTML = top() + `<main>${V[tab]()}</main>` + nav(); window.Updates?.draw(); }
+function render() { app.innerHTML = top() + `<main>${V[tab]()}</main>` + nav(); window.Updates?.draw(); window.Install?.(); }
 function go(t, keep) { tab = V[t] && t !== 'unit' ? t : 'lernen'; armed = false; render(); if (!keep) scrollTo(0, 0); }
 
 // ---------- Übungen bauen ----------
@@ -318,7 +318,6 @@ addEventListener('hashchange', () => { if (sess) quit(); go(location.hash.slice(
 setInterval(() => { if (!sess && S.hearts.n < 5) { const a = S.hearts.n; if (hearts() !== a) render(); } }, 30e3);
 function boot(d) {
   if (d?.sess) sess = d.sess; useFreeze(); go(location.hash.slice(1), true); if (sess) draw();
-  if (!window.claude) document.head.insertAdjacentHTML('beforeend', '<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg"><meta name="theme-color" content="#ffd21f">');
   if (!window.claude) { const u = document.createElement('script'); u.src = 'updates.js'; document.head.append(u); }
   Store.connect(() => S, m => { S = m; Store.keep(S); useFreeze(); if (!sess && !document.activeElement?.matches('#code,#upd-pw')) render(); });
 }
