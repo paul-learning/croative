@@ -3,9 +3,9 @@ const test = require('node:test'), assert = require('node:assert'), crypto = req
 const E = 'https://fcm.googleapis.com/fcm/send/abc';
 function setup(time = '19:00', state = {}, tz = 'Europe/Berlin') {
   const db = new DatabaseSync(':memory:'); db.exec('PRAGMA foreign_keys=ON; CREATE TABLE users(id INTEGER PRIMARY KEY); CREATE TABLE progress(user_id INTEGER, state TEXT); INSERT INTO users VALUES(1),(2);' + reminder.SCHEMA);
-  db.prepare('INSERT INTO progress VALUES(1,?)').run(JSON.stringify(state)); db.prepare("INSERT INTO reminders VALUES(1,?,?,'')").run(time, tz); db.prepare('INSERT INTO devices VALUES(?,1,?)').run(E, 'https://app.example');
-  const sent = []; let status = 201; global.fetch = async (url, o) => { sent.push({ url, o }); if (status === 0) throw new Error('offline'); return new Response(null, { status }); };
-  return { db, r: reminder(db), sent, set: x => status = x };
+  db.prepare('INSERT INTO progress VALUES(1,?)').run(JSON.stringify(state)); const add = (e, t = time) => db.prepare('INSERT INTO devices(endpoint,user_id,origin,time,tz) VALUES(?,1,?,?,?)').run(e, 'https://app.example', t, tz); add(E);
+  const sent = []; let status = 201; global.fetch = async (url, o) => { sent.push({ url, o }); if (url.endsWith('kaputt')) return new Response(null, { status: 500 }); if (status === 0) throw new Error('offline'); return new Response(null, { status }); };
+  return { db, add, r: reminder(db), sent, set: x => status = x };
 }
 const at = s => new Date(s);
 test('einmal am Tag zur eingestellten Ortszeit', async () => {
@@ -36,7 +36,28 @@ test('Signatur ist gültig und enthält nur die eigene Adresse', async () => {
 test('Schlüssel bleibt nach Neustart gleich', async () => { const { r, db } = setup(); const k = async x => (await x.api('GET', '', { id: 1 }))[1].key; assert.equal(await k(r), await k(reminder(db))); });
 test('nur echte Push-Dienste, fremde Geräte bleiben unberührt', async () => {
   const { r } = setup(), put = (endpoint, x = {}) => r.api('PUT', '', { id: 2 }, { time: '20:00', tz: 'Europe/Berlin', endpoint, ...x }, 'https://app.example');
-  for (const e of ['http://fcm.googleapis.com/x', 'https://localhost/x', 'https://fcm.googleapis.com.evil.example/x', 'https://fcm.googleapis.com:8443/x', 'https://a@fcm.googleapis.com/x', null]) assert.equal((await put(e))[0], 400, String(e));
-  assert.equal((await put(E + '2', { time: '25:00' }))[0], 400); assert.equal((await put(E + '2', { tz: 'Mond' }))[0], 400); assert.equal((await put(E + '2'))[0], 200);
-  await r.api('POST', '/off', { id: 2 }, { endpoint: E }); assert.deepEqual((await r.api('GET', '', { id: 1 }))[1].devices, [E]); assert.equal((await r.api('POST', '/test', { id: 2 }, { endpoint: E }))[0], 404);
+  for (const e of ['http://fcm.googleapis.com/x', 'https://localhost/x', 'https://fcm.googleapis.com.evil.example/x', 'https://fcm.googleapis.com:8443/x', 'https://a@fcm.googleapis.com/x', null, [E]]) assert.equal((await put(e))[0], 400, String(e));
+  for (const time of ['25:00', ['19:00'], undefined]) assert.equal((await put(E + '2', { time }))[0], 400); assert.equal((await put(E + '2', { tz: 'Mond' }))[0], 400); assert.equal((await put(E + '2'))[0], 200);
+  await r.api('POST', '/off', { id: 2 }, { endpoint: E }); assert.deepEqual((await r.api('GET', '', { id: 1 }))[1].devices.map(d => d.endpoint), [E]); assert.equal((await r.api('POST', '/test', { id: 2 }, { endpoint: E }))[0], 404);
+});
+test('kurz vor Mitternacht: Wiederholung am nächsten Morgen zählt noch für den Abend', async () => {
+  const { r, sent, set } = setup('23:55'); set(500); await r.tick(at('2026-12-26T22:55:00Z')); set(201);
+  await r.tick(at('2026-12-26T23:06:00Z')); await r.tick(at('2026-12-26T23:30:00Z')); assert.equal(sent.length, 2); await r.tick(at('2026-12-27T22:55:00Z')); assert.equal(sent.length, 3);
+});
+test('jedes Gerät hat seine Uhrzeit, ein Fehler trifft nur das eine', async () => {
+  const { r, add, sent } = setup('08:00'); add(E + '/kaputt', '08:00'); add(E + '/abends', '19:00');
+  await r.tick(at('2026-12-26T07:00:00Z')); await r.tick(at('2026-12-26T07:11:00Z')); assert.deepEqual(sent.map(x => x.url.slice(E.length)).sort(), ['', '/kaputt', '/kaputt']);
+  await r.tick(at('2026-12-26T18:00:00Z')); assert.equal(sent.at(-1).url, E + '/abends');
+});
+test('Uhrzeit ändern: vergangene gilt ab morgen, nach dem Senden keine zweite am selben Tag', async t => {
+  const { r, sent, db } = setup('19:00'), put = time => r.api('PUT', '', { id: 1 }, { time, tz: 'Europe/Berlin', endpoint: E }, 'https://app.example');
+  t.mock.timers.enable({ apis: ['Date'], now: at('2026-12-26T17:00:00Z') }); await put('08:00'); await r.tick(new Date()); assert.equal(sent.length, 0);
+  await put('19:00'); t.mock.timers.setTime(+at('2026-12-26T18:00:00Z')); await r.tick(new Date()); assert.equal(sent.length, 1);
+  await put('20:00'); t.mock.timers.setTime(+at('2026-12-26T19:00:00Z')); await r.tick(new Date()); assert.equal(sent.length, 1);
+  t.mock.timers.setTime(+at('2026-12-27T19:00:00Z')); await r.tick(new Date()); assert.equal(sent.length, 2); assert.equal(db.prepare('SELECT time FROM devices').get().time, '20:00');
+});
+test('Text: Serie, fällige Wörter und schon geübt', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: at('2026-12-26T18:00:00Z') }); const m = async state => (await setup('19:00', state).r.api('GET', '/message', { id: 1 }))[1], xp = { xp: 10 };
+  const a = await m({ days: { '2026-12-25': xp, '2026-12-23': xp }, frozen: { '2026-12-24': 1 }, srs: { bok: [1, '2026-12-26', 1], dan: [1, '2026-12-20', 1], sir: [1, '2026-12-30', 1] } }); assert.match(a.title, /2-Tage/); assert.match(a.body, /^2 Wörter/);
+  assert.match((await m({ days: { '2026-12-26': xp } })).title, /geschafft/); assert.match((await m({})).title, /Kroatisch/);
 });

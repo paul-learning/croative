@@ -83,4 +83,4 @@ Stimmen: Supertonic 3, Supertone Inc.
 
 ## Tests
 
-`node --test test/reminder.test.js` und `node tools/texte.js --pruefen`
+`node --test test/*.test.js` und `node tools/texte.js --pruefen`

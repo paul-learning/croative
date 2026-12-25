@@ -1,22 +1,31 @@
 // Tägliche Erinnerung über Web-Push, ohne Firebase-Konto und ohne Pakete.
 // Der Push enthält keinen Text. Den holt sich der Service Worker danach selbst hier vom Server.
 const crypto = require('node:crypto');
-const HOSTS = [/^fcm\.googleapis\.com$/, /^([\w-]+\.)*push\.services\.mozilla\.com$/, /^([\w-]+\.)*push\.apple\.com$/, /^([\w-]+\.)*notify\.windows\.com$/];
+const HOSTS = [/^fcm\.googleapis\.com$/, /^jmt\d+\.google\.com$/, /^([\w-]+\.)*push\.services\.mozilla\.com$/, /^([\w-]+\.)*push\.apple\.com$/, /^([\w-]+\.)*notify\.windows\.com$/];
 const LATE = 3 * 60; // so viele Minuten nach der Uhrzeit wird noch erinnert, etwa nach einem Neustart
 const minutes = t => +t.slice(0, 2) * 60 + +t.slice(3);
 
+// sent: Tag der letzten Erinnerung. skip: Tag, dessen Uhrzeit beim Einstellen schon vorbei war.
 const SCHEMA = `
   CREATE TABLE vapid (id INTEGER PRIMARY KEY CHECK (id=1), jwk TEXT NOT NULL);
-  CREATE TABLE reminders (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, time TEXT NOT NULL, tz TEXT NOT NULL, last TEXT NOT NULL DEFAULT '');
-  CREATE TABLE devices (endpoint TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, origin TEXT NOT NULL);`;
+  CREATE TABLE devices (endpoint TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, origin TEXT NOT NULL,
+    time TEXT NOT NULL, tz TEXT NOT NULL,
+    sent TEXT NOT NULL DEFAULT '',
+    skip TEXT NOT NULL DEFAULT '');`;
 
-const validEndpoint = e => { try { const u = new URL(e); return e.length < 1000 && u.protocol === 'https:' && !u.port && !u.username && HOSTS.some(h => h.test(u.hostname)); } catch { return false; } };
+const validEndpoint = e => { if (typeof e !== 'string') return false; try { const u = new URL(e); return e.length < 1000 && u.protocol === 'https:' && !u.port && !u.username && HOSTS.some(h => h.test(u.hostname)); } catch { return false; } };
 const validZone = tz => { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return typeof tz === 'string' && tz.length < 60; } catch { return false; } };
 function local(tz, now) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(now).map(x => [x.type, x.value]));
   return { day: `${p.year}-${p.month}-${p.day}`, min: +p.hour * 60 + +p.minute };
 }
 const before = day => new Date(Date.parse(day + 'T12:00:00Z') - 864e5).toISOString().slice(0, 10);
+
+// Letzter Termin vor jetzt: sein Tag und wie viele Minuten er her ist. Um 00:10 ist das für 23:55 der Vortag.
+function latest({ time, tz }, now) {
+  const { day, min } = local(tz, now), late = min - minutes(time);
+  return late >= 0 ? { day, late } : { day: before(day), late: late + 1440 };
+}
 
 module.exports = db => {
   // Das Schlüsselpaar entsteht beim ersten Start und bleibt in der Datenbank auf dem Server.
@@ -40,39 +49,36 @@ module.exports = db => {
   const practised = (s, day) => (s.days?.[day]?.xp || 0) > 0;
 
   const retry = new Map(); let busy = false;
+  async function remindDevice(d, now) {
+    const { day, late } = latest(d, now);
+    if (late > LATE || d.sent === day || d.skip === day || (retry.get(d.endpoint) || 0) > now.getTime()) return;
+    if (!practised(progress(d.user_id), day) && await push(d) === 'fehler') return void retry.set(d.endpoint, now.getTime() + 10 * 60e3);
+    retry.delete(d.endpoint); db.prepare('UPDATE devices SET sent=? WHERE endpoint=?').run(day, d.endpoint);
+  }
   async function tick(now = new Date()) {
     if (busy) return; busy = true;
-    try {
-      for (const r of db.prepare('SELECT * FROM reminders').all()) {
-        const { day, min } = local(r.tz, now), late = min - minutes(r.time);
-        if (r.last === day || late < 0 || late > LATE || (retry.get(r.user_id) || 0) > now.getTime()) continue;
-        const list = db.prepare('SELECT * FROM devices WHERE user_id=?').all(r.user_id);
-        const res = practised(progress(r.user_id), day) ? [] : await Promise.all(list.map(push));
-        if (res.includes('fehler') && !res.includes('ok')) { retry.set(r.user_id, now.getTime() + 10 * 60e3); continue; }
-        retry.delete(r.user_id); db.prepare('UPDATE reminders SET last=? WHERE user_id=? AND time=? AND tz=?').run(day, r.user_id, r.time, r.tz);
-      }
-    } finally { busy = false; }
+    try { await Promise.all(db.prepare('SELECT * FROM devices').all().map(d => remindDevice(d, now))); } finally { busy = false; }
   }
 
   function message(id) {
-    const r = db.prepare('SELECT tz FROM reminders WHERE user_id=?').get(id), s = progress(id), { day } = local(r?.tz || 'Europe/Berlin', new Date());
-    let n = 0, d = practised(s, day) ? day : before(day); while (practised(s, d) || s.frozen?.[d]) { if (practised(s, d)) n++; d = before(d); }
+    const r = db.prepare('SELECT tz FROM devices WHERE user_id=? LIMIT 1').get(id), s = progress(id), { day } = local(r?.tz || 'Europe/Berlin', new Date());
+    if (practised(s, day)) return { title: 'Für heute geschafft. Bravo!', body: 'Morgen geht es weiter.' };
+    let n = 0, d = before(day); while (practised(s, d) || s.frozen?.[d]) { if (practised(s, d)) n++; d = before(d); }
     const due = Object.values(s.srs || {}).filter(x => Array.isArray(x) && x[1] <= day).length;
     return { title: n > 1 ? `Halte deine ${n}-Tage-Serie am Leben` : 'Zeit für ein bisschen Kroatisch', body: due > 1 ? `${due} Wörter sind heute dran. Eine kurze Runde reicht.` : 'Eine kurze Runde reicht. Pjega wartet schon.' };
   }
 
   // req.method, Pfad nach /api/reminder, Nutzer, Body, eigene Adresse. Liefert [Status, Antwort].
   async function api(method, sub, u, b, origin) {
-    const mine = () => ({ key, ...(db.prepare('SELECT time, tz FROM reminders WHERE user_id=?').get(u.id) || {}), devices: db.prepare('SELECT endpoint FROM devices WHERE user_id=?').all(u.id).map(x => x.endpoint) });
+    const mine = () => ({ key, devices: db.prepare('SELECT endpoint, time FROM devices WHERE user_id=?').all(u.id) });
     if (method === 'GET' && sub === '') return [200, mine()];
     if (method === 'GET' && sub === '/message') return [200, message(u.id)];
     if (method === 'PUT' && sub === '') {
-      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(b?.time) || !validZone(b.tz) || !validEndpoint(b.endpoint)) return [400, { error: 'Die Angaben passen nicht.' }];
+      if (typeof b?.time !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(b?.time) || !validZone(b.tz) || !validEndpoint(b.endpoint)) return [400, { error: 'Die Angaben passen nicht.' }];
       const count = db.prepare('SELECT COUNT(*) n FROM devices WHERE user_id=? AND endpoint<>?').get(u.id, b.endpoint).n; if (count >= 10) return [400, { error: 'Es sind schon zehn Geräte angemeldet.' }];
-      const { day, min } = local(b.tz, new Date()), old = db.prepare('SELECT * FROM reminders WHERE user_id=?').get(u.id);
-      const last = old && old.time === b.time && old.tz === b.tz ? old.last : min >= minutes(b.time) ? day : ''; // eine schon vergangene Uhrzeit gilt ab morgen
-      db.prepare('INSERT INTO reminders VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET time=excluded.time, tz=excluded.tz, last=excluded.last').run(u.id, b.time, b.tz, last);
-      db.prepare('INSERT INTO devices VALUES(?,?,?) ON CONFLICT(endpoint) DO UPDATE SET user_id=excluded.user_id, origin=excluded.origin').run(b.endpoint, u.id, origin);
+      const skip = latest(b, new Date()).day; // eine schon vergangene Uhrzeit gilt ab dem nächsten Mal
+      db.prepare(`INSERT INTO devices(endpoint, user_id, origin, time, tz, skip) VALUES(?,?,?,?,?,?) ON CONFLICT(endpoint) DO UPDATE SET
+        sent=CASE WHEN user_id=excluded.user_id THEN sent ELSE '' END, user_id=excluded.user_id, origin=excluded.origin, time=excluded.time, tz=excluded.tz, skip=excluded.skip`).run(b.endpoint, u.id, origin, b.time, b.tz, skip);
       return [200, mine()];
     }
     if (method === 'POST' && sub === '/off') { db.prepare('DELETE FROM devices WHERE endpoint=? AND user_id=?').run(String(b?.endpoint), u.id); return [200, mine()]; }

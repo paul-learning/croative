@@ -25,7 +25,11 @@ function backup(tag) {
 }
 const have = db.prepare('PRAGMA user_version').get().user_version;
 if (have && have < MIGRATIONS.length) backup('vor-schema-' + MIGRATIONS.length);
-for (let i = have; i < MIGRATIONS.length; i++) db.exec(`BEGIN; ${MIGRATIONS[i]}; PRAGMA user_version=${i + 1}; COMMIT;`);
+for (let i = have; i < MIGRATIONS.length; i++) {
+  // Einzeln ausführen, damit ein Kommentar im Schema niemals das COMMIT verschluckt.
+  db.exec('BEGIN IMMEDIATE');
+  try { db.exec(MIGRATIONS[i]); db.exec(`PRAGMA user_version=${i + 1}`); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
+}
 
 const remind = reminder(db);
 
