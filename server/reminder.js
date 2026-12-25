@@ -1,6 +1,8 @@
 // Tägliche Erinnerung über Web-Push, ohne Firebase-Konto und ohne Pakete.
 // Der Push enthält keinen Text. Den holt sich der Service Worker danach selbst hier vom Server.
 const crypto = require('node:crypto');
+const { practised, plusDays, streak, isDue } = require('../public/logic.js');
+
 const HOSTS = [
   /^fcm\.googleapis\.com$/,
   /^jmt\d+\.google\.com$/,
@@ -52,13 +54,12 @@ function local(tz, now) {
   );
   return { day: `${p.year}-${p.month}-${p.day}`, min: +p.hour * 60 + +p.minute };
 }
-const before = day => new Date(Date.parse(day + 'T12:00:00Z') - 864e5).toISOString().slice(0, 10);
 
 // Letzter Termin vor jetzt: sein Tag und wie viele Minuten er her ist. Um 00:10 ist das für 23:55 der Vortag.
 function latest({ time, tz }, now) {
   const { day, min } = local(tz, now),
     late = min - minutes(time);
-  return late >= 0 ? { day, late } : { day: before(day), late: late + 1440 };
+  return late >= 0 ? { day, late } : { day: plusDays(day, -1), late: late + 1440 };
 }
 
 module.exports = db => {
@@ -115,7 +116,6 @@ module.exports = db => {
       return {};
     }
   };
-  const practised = (s, day) => (s.days?.[day]?.xp || 0) > 0;
 
   const retry = new Map();
   let busy = false;
@@ -147,13 +147,8 @@ module.exports = db => {
       s = progress(id),
       { day } = local(r?.tz || 'Europe/Berlin', new Date());
     if (practised(s, day)) return { title: 'Für heute geschafft. Bravo!', body: 'Morgen geht es weiter.' };
-    let n = 0,
-      d = before(day);
-    while (practised(s, d) || s.frozen?.[d]) {
-      if (practised(s, d)) n++;
-      d = before(d);
-    }
-    const due = Object.values(s.srs || {}).filter(x => Array.isArray(x) && x[1] <= day).length;
+    const n = streak(s, day);
+    const due = Object.values(s.srs || {}).filter(x => isDue(x, day)).length;
     return {
       title: n > 1 ? `Halte deine ${n}-Tage-Serie am Leben` : 'Zeit für ein bisschen Kroatisch',
       body:

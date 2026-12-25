@@ -1,0 +1,66 @@
+// Liefert die Dateien aus public/. Ohne Anmeldung gibt es nur die Anmeldeseite und was sie braucht.
+const fs = require('node:fs');
+const path = require('node:path');
+const { send } = require('./http.js');
+
+const PUBLIC = path.join(__dirname, '..', 'public');
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mp3': 'audio/mpeg',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+  '.webmanifest': 'application/manifest+json'
+};
+const OPEN = new Set([
+  '/login.html',
+  '/sw.js',
+  '/icon.svg',
+  '/icon-192.png',
+  '/icon-512.png',
+  '/icon-maskable.png',
+  '/manifest.webmanifest'
+]);
+
+const statOrNull = file => {
+  try {
+    return fs.statSync(file);
+  } catch {
+    return null;
+  }
+};
+
+module.exports = (req, res, urlPath, loggedIn) => {
+  let name = urlPath === '/' ? '/index.html' : urlPath;
+  if (!loggedIn && name === '/index.html') name = '/login.html';
+  if (!loggedIn && !OPEN.has(name)) return send(res, 401, {});
+
+  const file = path.join(PUBLIC, name);
+  const type = TYPES[path.extname(file)];
+  const st = file.startsWith(PUBLIC + path.sep) && type && statOrNull(file);
+  if (!st) return send(res, 404, {});
+
+  const head = {
+    'content-type': type,
+    'x-content-type-options': 'nosniff',
+    'x-frame-options': 'DENY',
+    'referrer-policy': 'same-origin'
+  };
+  if (name === '/login.html') {
+    // Kommt auch unter „/“. Dort darf sie nach dem Anmelden nicht aus dem Zwischenspeicher auftauchen.
+    head['cache-control'] = 'no-store';
+  } else {
+    // no-cache heißt: vor jeder Nutzung nachfragen. So kommen Updates sofort an.
+    head['cache-control'] = 'no-cache';
+    head.etag = `"${st.size}-${Math.floor(st.mtimeMs)}"`;
+    if (req.headers['if-none-match'] === head.etag) {
+      res.writeHead(304, head);
+      return res.end();
+    }
+  }
+  res.writeHead(200, { ...head, 'content-length': st.size });
+  if (req.method === 'HEAD') return res.end();
+  fs.createReadStream(file)
+    .on('error', () => res.destroy())
+    .pipe(res);
+};

@@ -33,7 +33,7 @@ const Store = (() => {
       for (const [k, x] of Object.entries(obj(s.done))) r.done[k] = Math.max(num(r.done[k]), num(x));
       for (const [k, x] of Object.entries(obj(s.srs)))
         if (Array.isArray(x) && (!Array.isArray(r.srs[k]) || num(x[2]) > num(r.srs[k][2]))) r.srs[k] = [...x];
-      Object.assign(r.badges, obj(s.badges), r.badges);
+      r.badges = { ...obj(s.badges), ...r.badges };
       Object.assign(r.frozen, obj(s.frozen));
     }
     r.hearts = { n: num(r.hearts?.n, 5), t: num(r.hearts?.t) };
@@ -41,6 +41,10 @@ const Store = (() => {
     r.freezes = num(r.freezes);
     return r;
   }
+  // Gleicher Inhalt, egal in welcher Reihenfolge die Felder stehen?
+  const sorted = (_, x) =>
+    obj(x) === x ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x;
+  const same = (a, b) => JSON.stringify(a, sorted) === JSON.stringify(b, sorted);
   const save = s => {
     try {
       localStorage.setItem(KEY, JSON.stringify(s));
@@ -53,6 +57,7 @@ const Store = (() => {
   const api = {
     blank,
     merge,
+    same,
     status: 'lokal',
     user: '',
     load() {
@@ -117,8 +122,8 @@ const Store = (() => {
           if (!cached && !remote) {
             remote = x => doc.set(x);
             api.status = 'konto';
-            if (!r || num(r.updated) < num(get().updated)) push(get());
             cb(get());
+            if (!same(r, get())) push(get());
           }
         },
         () => {
@@ -173,7 +178,8 @@ const Store = (() => {
             if (c.state) cb(merge(get(), c.state));
             else cb(get());
           }
-          if (!c.state || num(c.state.updated) < num(get().updated)) push(get());
+          // Nicht nach der Uhrzeit gehen: Auch der ältere Stand kann Lektionen enthalten, die dem Server fehlen.
+          if (!same(c.state, get())) push(get());
         } catch {
           api.status = 'lokal';
         }

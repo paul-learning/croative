@@ -1,41 +1,51 @@
-// Gibt alle gesprochenen Texte des Kurses aus. Mit --pruefen: Kursdaten und Ton auf Lücken prüfen.
-const fs = require('fs'),
-  path = require('path'),
-  P = path.join(__dirname, '..', 'public');
-const COURSE = eval(fs.readFileSync(P + '/course.js', 'utf8') + ';COURSE'),
-  AUDIO = eval(fs.readFileSync(P + '/audio.js', 'utf8') + ';AUDIO');
-const out = new Map(),
-  add = (u, t, k) => out.has(t) || out.set(t, { u, t, k }),
-  err = [],
-  ids = new Set(),
-  words = new Set();
-for (const u of COURSE) {
-  for (const l of u.lessons) {
-    if (ids.has(l.id)) err.push('doppelte id ' + l.id);
-    ids.add(l.id);
-    if (l.w.length < 6 || l.s.length < 5 || l.g.length < 3) err.push('zu wenig Inhalt in ' + l.id);
-    for (const [h] of l.w) {
-      if (words.has(h)) err.push('doppeltes Wort ' + h);
-      words.add(h);
-      add(u.id, h, 'w');
-    }
-    for (const s of l.s) add(u.id, s[0], 's');
-    for (const g of l.g) {
-      if (!g[0].includes('___')) err.push('Lücke fehlt: ' + g[0]);
-      add(u.id, g[0].replace('___', g[1]), 's');
-    }
-  }
-  for (const x of u.d.lines) add(u.id, x[1], x[0]);
+// Gibt alle gesprochenen Texte des Kurses aus, für die noch eine Aufnahme fehlt (für ton.py).
+// Mit --pruefen: Kursdaten und Ton auf Lücken prüfen. Das ruft auch der Update-Dienst vor jedem Update auf.
+const fs = require('node:fs');
+const path = require('node:path');
+const kurs = require('./kurs.js');
+
+const { COURSE, AUDIO } = kurs(['course.js', 'audio.js'], ['COURSE', 'AUDIO']);
+const texts = new Map(); // Text → { u: Etappe, t: Text, k: 'w' Wort, 's' Satz oder Name der Stimme }
+const errors = [];
+const ids = new Set();
+const words = new Set();
+
+function id(x) {
+  if (ids.has(x)) errors.push('doppelte id ' + x);
+  ids.add(x);
 }
-if (process.argv[2] === '--pruefen') {
-  for (const t of out.keys()) {
-    const a = AUDIO[t];
-    if (!a) err.push('kein Ton: ' + t);
-    else {
-      const f = `${P}/audio/${a[0]}.mp3`;
-      if (!fs.existsSync(f) || fs.statSync(f).size < a[1] + a[2]) err.push('Ton abgeschnitten: ' + t);
+const text = (u, t, k) => texts.has(t) || texts.set(t, { u: u.id, t, k });
+
+for (const u of COURSE) {
+  id(u.id);
+  id(u.d.id);
+  if (u.d.id !== u.id + 'd') errors.push(`Das Gespräch in ${u.id} muss ${u.id}d heißen`);
+  for (const l of u.lessons) {
+    id(l.id);
+    if (l.w.length < 6 || l.s.length < 5 || l.g.length < 3) errors.push('zu wenig Inhalt in ' + l.id);
+    for (const [word] of l.w) {
+      if (words.has(word)) errors.push('doppeltes Wort ' + word);
+      words.add(word);
+      text(u, word, 'w');
+    }
+    for (const s of l.s) text(u, s[0], 's');
+    for (const [sentence, answer] of l.g) {
+      if (!sentence.includes('___')) errors.push('Lücke fehlt: ' + sentence);
+      text(u, sentence.replace('___', answer), 's');
     }
   }
-  console.log(err.length ? err.join('\n') : `Alles da: ${words.size} Wörter, ${out.size} Aufnahmen`);
-  process.exit(err.length ? 1 : 0);
-} else console.log(JSON.stringify([...out.values()].filter(x => !AUDIO[x.t])));
+  for (const [voice, line] of u.d.lines) text(u, line, voice);
+}
+
+function checkAudio(t) {
+  if (!AUDIO[t]) return void errors.push('kein Ton: ' + t);
+  const [pack, start, length] = AUDIO[t];
+  const file = path.join(kurs.PUBLIC, 'audio', pack + '.mp3');
+  if (!fs.existsSync(file) || fs.statSync(file).size < start + length) errors.push('Ton abgeschnitten: ' + t);
+}
+
+if (process.argv[2] === '--pruefen') {
+  for (const t of texts.keys()) checkAudio(t);
+  console.log(errors.length ? errors.join('\n') : `Alles da: ${words.size} Wörter, ${texts.size} Aufnahmen`);
+  process.exitCode = errors.length ? 1 : 0;
+} else console.log(JSON.stringify([...texts.values()].filter(x => !AUDIO[x.t])));

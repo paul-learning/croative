@@ -92,12 +92,11 @@ async function pending() {
 async function work({ id, action }) {
   if (action !== 'check' && action !== 'install') return;
   write({ id, state: action === 'check' ? 'checking' : 'installing', error: '' });
-  let old = '',
-    restart = false;
+  let restart = false;
   try {
     let list = await pending();
     if (action === 'install' && list.length) {
-      old = await git('rev-parse', 'HEAD');
+      const old = await git('rev-parse', 'HEAD');
       await git('merge', '--ff-only', '--quiet', '@{upstream}');
       try {
         await trial();

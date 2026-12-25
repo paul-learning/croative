@@ -25,11 +25,21 @@ async function openApp(t) {
   const { call } = await client(url, 'ana', pw);
   // Gespeichert wird im Hintergrund, deshalb warten, bis der erwartete Stand auf dem Server liegt.
   const saved = check =>
-    until('gespeicherter Stand', async () => {
-      const s = (await call('GET', '/api/progress')).body.state;
-      return s && check(s) && s;
-    });
-  return { page, errors, saved };
+    until(
+      'gespeicherter Stand',
+      async () => {
+        const s = (await call('GET', '/api/progress')).body.state;
+        return s && check(s) && s;
+      },
+      10e3
+    );
+  // Speichert wie ein zweites Gerät, das den Stand auf dem Server kennt.
+  const otherDevice = async state => {
+    const { version } = (await call('GET', '/api/progress')).body;
+    assert.equal((await call('PUT', '/api/progress', { base: version, state })).status, 200);
+  };
+  await saved(() => true); // Die App hat ihren ersten Stand angelegt.
+  return { page, errors, saved, otherDevice };
 }
 
 // Löst die gerade gezeigte Aufgabe so, wie ein Mensch es täte: lesen oder hören, dann tippen.
@@ -127,6 +137,36 @@ test('Fehler kosten Herzen und die Aufgabe kommt noch einmal', async t => {
   await page.click('#fin');
   assert.equal((await saved(x => x.done.u1l1)).hearts.n, 3);
   assert.deepEqual(errors, []);
+});
+
+test('ohne Herzen startet keine Lektion, aber die Knöpfe auf der Seite gehen', async t => {
+  const { page, errors, saved, otherDevice } = await openApp(t);
+  const now = Date.now();
+  const state = { v: 1, updated: now + 60e3, coins: 40, hearts: { n: 0, t: now }, opts: { goal: 30, hearts: true } };
+  await otherDevice(state);
+  await page.reload();
+  await page.click('#weiter');
+  await page.getByText('Keine Herzen mehr').waitFor();
+  await page.click('#fin');
+  await page.locator('#lesson').waitFor({ state: 'hidden' });
+  await page.click('#weiter');
+  await page.click('#fin-b');
+  await page.locator('#lesson').waitFor({ state: 'hidden' });
+  assert.equal((await saved(x => x.coins === 10)).hearts.n, 5);
+  assert.deepEqual(errors, []);
+});
+
+test('ohne Netz geübt, inzwischen am PC gelernt: Beides kommt auf dem Server an', async t => {
+  const { page, saved, otherDevice } = await openApp(t);
+  await page.context().setOffline(true);
+  await page.click('#weiter');
+  await playRound(page);
+  await page.click('#fin');
+  // Der PC speichert danach, sein Stand ist also der neuere.
+  await otherDevice({ v: 1, updated: Date.now() + 60e3, done: { u1l2: 1 }, days: {}, srs: {} });
+  await page.context().setOffline(false);
+  const s = await saved(x => x.done.u1l1);
+  assert.equal(s.done.u1l2, 1);
 });
 
 test('Prüfung als Abkürzung öffnet die nächste Etappe, danach laufen Gespräch und Wiederholung', async t => {

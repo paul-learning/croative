@@ -81,6 +81,31 @@ Der Kurs steht in `public/course.js`. Bestehende `id`s nie ändern, daran hängt
 
 Stimmen: Supertonic 3, Supertone Inc.
 
+Danach `node tools/ids.js` ausführen und mit einchecken. Das merkt sich die neuen ids und Wörter, damit ein Test später warnt, falls eins verschwindet.
+
+## Aufbau
+
+| Datei | Aufgabe |
+| --- | --- |
+| `public/course.js`, `audio.js` | Kursinhalt und Startbytes der Aufnahmen |
+| `public/logic.js` | Spielregeln: Serie, Herzen, Wiederholungsplan, Belohnung |
+| `public/exercises.js` | Aufgaben bauen und Antworten bewerten |
+| `public/store.js` | Lernstand speichern und zwischen Geräten zusammenführen |
+| `public/app.js`, `art.js` | Bildschirm und Bedienung, Bilder |
+| `public/updates.js`, `reminder.js`, `sw.js` | Einstellungen für Updates und Erinnerung, Anzeige der Erinnerung |
+| `server/server.js` | Start und Adressen der Schnittstelle |
+| `server/auth.js`, `progress.js`, `db.js`, `static.js`, `http.js` | Anmeldung, Lernstand, Datenbank samt Sicherung, Dateien, Helfer |
+| `server/reminder.js` | Tägliche Erinnerung |
+| `server/updates.js`, `updater.js` | Update-Knopf in der App, eigener Dienst zum Einspielen |
+
+Der Server läuft ohne npm-Pakete. Die Pakete in `package.json` sind nur für die Tests am Rechner und auf GitHub.
+
 ## Tests
 
-`node --test test/*.test.js` und `node tools/texte.js --pruefen`
+```sh
+npm ci
+npm run pruefen   # Stil, Kursdaten und alle Tests
+npm run format    # Code einheitlich formatieren
+```
+
+Dafür braucht es Node 22, Git und Chrome (anderer Pfad: `CHROME=/pfad/zu/chrome`). Auf GitHub läuft dasselbe bei jedem Pull Request, dazu das Einrichten mit Docker. Ein Test spielt den Arbeitsstand über den Update-Knopf auf die Version von `main` und prüft, dass der Lernstand bleibt.
