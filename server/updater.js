@@ -41,7 +41,7 @@ async function work({ id, action }) {
       old = await git('rev-parse', 'HEAD');
       await git('merge', '--ff-only', '--quiet', '@{upstream}');
       try { await trial(); } catch (e) { await git('reset', '--keep', '--quiet', old); throw new Error('Update zurückgenommen, die alte Version läuft weiter. ' + e.message); }
-      const setup = (await git('diff', '--name-only', old, 'HEAD', '--', 'compose.yaml', 'Dockerfile')) !== '';
+      const setup = (await git('diff', '--name-only', old, 'HEAD', '--', 'compose*.yaml', 'Dockerfile')) !== '';
       write({ setup: setup || !!status.setup }); list = []; restart = true;
     }
     write({ state: 'done', current: await current(), pending: list, checked: Date.now() });

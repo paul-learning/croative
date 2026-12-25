@@ -1,5 +1,6 @@
 services:
-  app:
+  # Der Dienst heißt absichtlich nicht "app": In einem gemeinsamen Docker-Netz muss der Name eindeutig sein.
+  croative:
     build: .
     image: kroatisch
     command: node server/server.js
@@ -8,7 +9,6 @@ services:
       - ./:/app:ro          # Programm und Kurs aus dem Repo, nur lesbar
       - fortschritt:/data   # Lernstand, getrennt vom Repo
       - update:/update      # Briefkasten zum Update-Dienst
-    ports: ["127.0.0.1:${PORT:-8090}:8080"]
     restart: unless-stopped
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -30,7 +30,7 @@ services:
   caddy:
     profiles: [https]
     image: caddy:2-alpine
-    command: caddy reverse-proxy --from ${DOMAIN:-localhost} --to app:8080
+    command: caddy reverse-proxy --from ${DOMAIN:-localhost} --to croative:8080
     ports: ["80:80", "443:443"]
     volumes: [caddy:/data]
     restart: unless-stopped

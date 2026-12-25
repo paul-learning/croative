@@ -1,0 +1,9 @@
+# App in ein vorhandenes Docker-Netz hängen, in dem schon ein Reverse Proxy läuft. Kein offener Port.
+services:
+  croative:
+    container_name: croative
+    networks: [default, proxy]
+networks:
+  proxy:
+    external: true
+    name: ${PROXY_NET:-proxy}

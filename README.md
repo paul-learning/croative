@@ -4,29 +4,44 @@ Spielerischer Kroatischkurs auf Deutsch. Der Server braucht nur Docker, keine we
 
 ## Einrichten (einmal per SSH)
 
-Der Server braucht Docker und Git. Die Domain muss schon auf ihn zeigen.
+Der Server braucht Docker und Git, die Domain muss schon auf ihn zeigen.
 
 ```sh
 git clone https://github.com/paul-learning/croative.git
 cd croative
-./setup.sh NAME croative.example.de
 ```
 
-NAME ist dein Anmeldename. Das Skript startet alles, holt das HTTPS-Zertifikat und zeigt dein Passwort.
+Dann passend zum Server einen der drei Aufrufe. NAME ist dein Anmeldename, am Ende zeigt das Skript dein Passwort.
 
-Läuft auf dem Server schon ein Webserver, lass die Domain weg (`./setup.sh NAME`) und leite sie selbst weiter, zum Beispiel in Nginx:
+**Caddy läuft in Docker**, in einem gemeinsamen Netz (hier `proxy`). Es wird kein Port geöffnet:
 
-```nginx
-location / {
-    proxy_pass http://127.0.0.1:8090;
-    proxy_set_header X-Forwarded-For $remote_addr;
-    proxy_set_header X-Forwarded-Proto $scheme;
+```sh
+./setup.sh NAME --netz proxy
+```
+
+```
+croative.example.de {
+    reverse_proxy croative:8080
 }
+```
+
+**Ein Webserver läuft direkt auf dem Server.** Die App hört dann nur auf `127.0.0.1:8090` (anderer Port: `PORT=8095 ./setup.sh NAME`):
+
+```sh
+./setup.sh NAME
+```
+
+Bei Nginx gehören `X-Forwarded-For $remote_addr` und `X-Forwarded-Proto $scheme` in die Weiterleitung, Caddy setzt beides selbst.
+
+**Es läuft noch kein Webserver.** Das Skript startet Caddy mit und holt das HTTPS-Zertifikat:
+
+```sh
+./setup.sh NAME croative.example.de
 ```
 
 Am Handy im Browser öffnen, anmelden, dann im Menü „Zum Startbildschirm hinzufügen“.
 
-Weiteres Konto oder neues Passwort: `docker compose exec app node server/server.js user NAME`. Updates einspielen darf nur das erste Konto.
+Weiteres Konto oder neues Passwort: `docker compose exec croative node server/server.js user NAME`. Updates einspielen darf nur das erste Konto.
 
 ## Updaten (in der App)
 
@@ -34,7 +49,7 @@ Einstellungen, Version, „Nach Updates suchen“, Passwort eingeben, „Jetzt a
 
 Vorher wird die Datenbank gesichert. Die neue Version wird erst probeweise gestartet. Klappt das nicht, bleibt die alte aktiv. Der Fortschritt liegt im Docker-Volume `kroatisch_fortschritt` außerhalb des Repos und wird von Updates nicht überschrieben.
 
-Ändert ein Update `compose.yaml` oder `Dockerfile`, sagt die App das. Dann einmal per SSH `./setup.sh` ausführen.
+Ändert ein Update eine `compose`-Datei oder das `Dockerfile`, sagt die App das. Dann einmal per SSH `./setup.sh` ausführen.
 
 Nicht ausführen: `docker compose down -v`. Das `-v` löscht die Volumes samt Lernstand.
 
@@ -43,7 +58,7 @@ Nicht ausführen: `docker compose down -v`. Das `-v` löscht die Volumes samt Le
 Der Server legt täglich eine Kopie an und behält 14 Tage. Auf deinen Rechner holst du sie so:
 
 ```sh
-docker compose cp app:/data/backups ./data/
+docker compose cp croative:/data/backups ./data/
 ```
 
 ## Bisherigen Lernstand mitnehmen

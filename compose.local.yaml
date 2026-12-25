@@ -1,0 +1,4 @@
+# App auf 127.0.0.1 erreichbar machen, für einen Webserver direkt auf dem Server
+services:
+  croative:
+    ports: ["127.0.0.1:${PORT:-8090}:8080"]
