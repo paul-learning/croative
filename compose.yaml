@@ -1,0 +1,41 @@
+services:
+  app:
+    build: .
+    image: kroatisch
+    command: node server/server.js
+    environment: { DATA_DIR: /data, UPDATE_DIR: /update, NODE_NO_WARNINGS: "1" }
+    volumes:
+      - ./:/app:ro          # Programm und Kurs aus dem Repo, nur lesbar
+      - fortschritt:/data   # Lernstand, getrennt vom Repo
+      - update:/update      # Briefkasten zum Update-Dienst
+    ports: ["127.0.0.1:${PORT:-8090}:8080"]
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # Holt neue Versionen. Hat keinen offenen Port und kommt nicht an den Lernstand.
+  updater:
+    build: .
+    image: kroatisch
+    command: node server/updater.js
+    environment: { UPDATE_DIR: /update, NODE_NO_WARNINGS: "1" }
+    volumes:
+      - ./:/app
+      - update:/update
+      - ${KEY_FILE:-/dev/null}:/run/deploy_key:ro
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+
+  # Startet nur, wenn setup.sh eine Domain bekommen hat. Besorgt das HTTPS-Zertifikat.
+  caddy:
+    profiles: [https]
+    image: caddy:2-alpine
+    command: caddy reverse-proxy --from ${DOMAIN:-localhost} --to app:8080
+    ports: ["80:80", "443:443"]
+    volumes: [caddy:/data]
+    restart: unless-stopped
+
+volumes:
+  fortschritt: { name: kroatisch_fortschritt }
+  update: {}
+  caddy: {}

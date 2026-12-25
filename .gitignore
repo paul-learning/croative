@@ -1,0 +1,10 @@
+data/
+.env
+.env.*
+node_modules/
+*.db
+*.db-*
+*.bundle
+*.pem
+*.key
+id_*
