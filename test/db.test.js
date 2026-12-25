@@ -51,7 +51,7 @@ test('Sicherungen: 14 Tage bleiben, eine abgebrochene stört nicht', t => {
   const { db, backup } = openDatabase(dir);
   const backups = path.join(dir, 'backups');
   backup('vor-update');
-  fs.writeFileSync(path.join(backups, '2026-12-16.db.tmp'), 'halb');
+  fs.writeFileSync(path.join(backups, '2026-11-30.db.tmp'), 'halb');
   for (let d = 1; d <= 16; d++) backup(`2026-12-${String(d).padStart(2, '0')}`);
   db.close();
   const files = fs.readdirSync(backups).sort();

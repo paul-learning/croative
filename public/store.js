@@ -160,6 +160,7 @@ const Store = (() => {
           version = c.version;
           if (c.state) {
             x = merge(x, c.state);
+            if (next) next = merge(next, c.state); // sonst überschreibt der wartende Stand das andere Gerät
             cb(merge(get(), c.state));
           }
         }

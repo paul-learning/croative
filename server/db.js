@@ -45,7 +45,7 @@ function openDatabase(dir) {
     if (fs.existsSync(file) && !replace) return;
     // Erst unter anderem Namen schreiben: Eine halbe Sicherung darf nie wie eine fertige aussehen.
     const part = file + '.tmp';
-    fs.rmSync(part, { force: true });
+    for (const x of fs.readdirSync(backups)) if (x.endsWith('.db.tmp')) fs.unlinkSync(path.join(backups, x));
     db.exec(`VACUUM INTO '${part.replace(/'/g, "''")}'`);
     fs.renameSync(part, file);
     const daily = fs.readdirSync(backups).filter(x => /^\d{4}-\d\d-\d\d\.db$/.test(x));

@@ -34,4 +34,11 @@ jobs:
         run: |
           ./setup.sh test > /dev/null
           curl --fail --silent --show-error http://127.0.0.1:8090/health
-          docker compose exec -T croative cat /update/status.json
+          # Der Update-Dienst muss Git haben und die eingespielte Version kennen.
+          want="\"hash\":\"$(git rev-parse --short HEAD)\""
+          for i in $(seq 20); do
+            docker compose exec -T croative cat /update/status.json | grep -F "$want" && exit 0
+            sleep 1
+          done
+          docker compose logs updater
+          exit 1

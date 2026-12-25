@@ -67,3 +67,44 @@ test('same achtet auf Inhalt, nicht auf Reihenfolge', () => {
   assert.ok(!same({ a: [1, 2] }, { a: [2, 1] }));
   assert.ok(!same(null, {}));
 });
+
+test('zwei schnelle Speicherungen überschreiben kein anderes Gerät', async () => {
+  // Kleiner Server im Speicher, der wie /api/progress nur die bekannte Fassung überschreiben lässt
+  const server = { version: 1, state: blank() };
+  const stubs = {
+    window: {},
+    document: { addEventListener() {} },
+    addEventListener() {},
+    localStorage: { getItem: () => null, setItem() {} },
+    fetch: async (_, o) => {
+      await new Promise(r => setTimeout(r, 5));
+      if (!o) return Response.json({ user: 'ana', ...server });
+      const b = JSON.parse(o.body);
+      if (b.base !== server.version) return Response.json(server, { status: 409 });
+      server.version++;
+      server.state = b.state;
+      return Response.json({ version: server.version });
+    }
+  };
+  const before = Object.fromEntries(Object.keys(stubs).map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
+  for (const [k, value] of Object.entries(stubs))
+    Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
+  try {
+    let S = blank();
+    await Store.connect(
+      () => S,
+      m => (S = m)
+    );
+    Object.assign(server, { version: server.version + 1, state: state({ updated: 1, done: { u2l1: 1 } }) });
+    for (const id of ['u1l1', 'u1l2']) {
+      S.done[id] = 1;
+      Store.save(S);
+    }
+    await new Promise(r => setTimeout(r, 200));
+    assert.deepEqual(Object.keys(server.state.done).sort(), ['u1l1', 'u1l2', 'u2l1']);
+  } finally {
+    for (const [k, d] of Object.entries(before))
+      if (d) Object.defineProperty(globalThis, k, d);
+      else delete globalThis[k];
+  }
+});
