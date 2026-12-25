@@ -24,6 +24,7 @@ PORT="${PORT:-$(alt PORT)}"; PORT="${PORT:-8090}"
 } > .env.neu
 mv .env.neu .env
 unset PORT KEY
+[ -n "$DOMAIN" ] || docker compose --profile https rm -sf caddy >/dev/null 2>&1 || true
 docker compose up -d --build --force-recreate --remove-orphans
 i=0; until docker compose exec -T croative wget -qO- http://127.0.0.1:8080/health >/dev/null 2>&1; do i=$((i+1)); [ $i -lt 40 ] || { docker compose logs --tail 20 croative; exit 1; }; sleep 1; done
 [ -z "$NAME" ] || docker compose exec -T croative node server/server.js user "$NAME"
