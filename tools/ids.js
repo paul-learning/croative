@@ -7,9 +7,9 @@ const kurs = require('./kurs.js');
 const FILE = path.join(__dirname, '..', 'test', 'kurs-ids.json');
 
 function current() {
-  const { COURSE } = kurs(['course.js'], ['COURSE']);
+  const { COURSE, KIDS } = kurs(['course.js', 'kids-course.js'], ['COURSE', 'KIDS']);
   return {
-    ids: COURSE.flatMap(u => [u.id, ...u.lessons.map(l => l.id), u.d.id]),
+    ids: [...COURSE.flatMap(u => [u.id, ...u.lessons.map(l => l.id), u.d.id]), ...KIDS.sets.map(s => s.id)],
     words: COURSE.flatMap(u => u.lessons.flatMap(l => l.w.map(w => w[0])))
   };
 }

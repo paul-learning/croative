@@ -68,7 +68,7 @@
           player.onended = player.onpause = player.onerror = r;
         });
     } catch (e) {
-      if (id === sayId && e?.name !== 'AbortError') $('#noaudio').hidden = !sess;
+      if (id === sayId && e?.name !== 'AbortError') $('#noaudio').hidden = !sess && !kids.busy();
     }
   }
   const hush = () => {
@@ -96,8 +96,24 @@
   }
 
   // ---------- Ansichten ----------
+  const kids = createKids({
+    esc,
+    ic,
+    dog,
+    say,
+    hush,
+    beep,
+    state: () => S,
+    save: () => Store.save(S),
+    render: () => render(),
+    go(t) {
+      history.replaceState(null, '', '#' + t);
+      go(t);
+    },
+    ownName: () => (Store.user ? Store.user[0].toUpperCase() + Store.user.slice(1) : 'Ich')
+  });
   const top = () =>
-    `<header><b class="stat" title="Tage in Folge">${ic.flame}${streak()}</b>${S.opts.hearts ? `<b class="stat" title="Herzen">${ic.heart}${hearts()}</b>` : ''}<b class="stat" title="Münzen">${ic.coin}${S.coins}</b><button id="go-mehr" data-tab="mehr" aria-label="Einstellungen">${ic.gear}</button></header>`;
+    `<header>${kids.picker()}<b class="stat" title="Tage in Folge">${ic.flame}${streak()}</b>${S.opts.hearts ? `<b class="stat" title="Herzen">${ic.heart}${hearts()}</b>` : ''}<b class="stat" title="Münzen">${ic.coin}${S.coins}</b><button id="go-mehr" data-tab="mehr" aria-label="Einstellungen">${ic.gear}</button></header>`;
   const nav = () =>
     `<nav>${[
       ['lernen', ic.map, 'Reise'],
@@ -223,11 +239,13 @@
         )
         .join('')}</div>
     <h2>Spiel</h2><label class="sw">Herzen: Fehler kosten ein Leben<input type="checkbox" id="o-hearts" data-opt="hearts" ${S.opts.hearts ? 'checked' : ''}></label><label class="sw">Töne bei richtig und falsch<input type="checkbox" id="o-sound" data-opt="sound" ${S.opts.sound ? 'checked' : ''}></label>
+    ${kids.settings()}
     <h2>Lernstand</h2><p>${Store.status === 'konto' ? (Store.user ? `Angemeldet als ${esc(Store.user)}. Wird auf deinem Server gespeichert und ist auf allen Geräten gleich.` : 'Wird in deinem Claude-Konto gespeichert und ist auf allen Geräten gleich.') : 'Liegt gerade nur in diesem Browser. Sobald die Verbindung zu deinem Konto steht, wird er dort gesichert.'}</p><details><summary>Lernstand auf eine andere Installation mitnehmen</summary><p>Dort kopieren, hier einfügen. Vorhandener Fortschritt bleibt erhalten.</p><textarea id="code" rows="3" aria-label="Lernstand als Text"></textarea><button class="plain" id="exp" data-exp>Meinen Stand kopieren</button> <button class="plain" id="imp" data-imp>Eingefügten Stand übernehmen</button><p id="io" role="status"></p></details>${Store.user ? '<button class="plain" id="logout" data-logout>Abmelden</button> ' : ''}<button class="plain" id="reset" data-reset>${armed ? 'Wirklich alles löschen? Noch einmal tippen' : 'Von vorn beginnen'}</button>
     <div id="rem"></div><div id="inst"></div><div id="upd"></div><h2>Über die Stimmen</h2><p>Alle Aufnahmen sind mit Supertonic 3 (Supertone Inc.) künstlich erzeugt und können kleine Betonungsfehler haben. Im Zweifel hat die Familie recht.</p></div></section>`;
     }
   };
   function render() {
+    if (kids.kid()) return void (app.innerHTML = kids.home());
     app.innerHTML = top() + `<main>${V[tab]()}</main>` + nav();
     window.Updates?.draw();
     window.Install?.();
@@ -502,7 +520,7 @@
         render();
       } else {
         const ep = (S.epoch || 0) + 1;
-        S = Store.blank();
+        S = { ...Store.blank(), kids: S.kids }; // die Kinder behalten ihre Spiele
         S.epoch = ep;
         Store.save(S);
         location.hash = 'lernen';
@@ -585,10 +603,11 @@
   });
   addEventListener('hashchange', () => {
     if (sess) quit();
+    kids.quit();
     go(location.hash.slice(1));
   });
   setInterval(() => {
-    if (!sess && S.hearts.n < 5) {
+    if (!sess && !kids.kid() && S.hearts.n < 5) {
       const a = S.hearts.n;
       if (hearts() !== a) render();
     }
@@ -611,7 +630,8 @@
         S = m;
         Store.keep(S);
         useFreezes();
-        if (!sess && !document.activeElement?.matches('#code,#upd-pw,#rem-time')) render();
+        if (!sess && !kids.busy() && !document.activeElement?.matches('#code,#upd-pw,#rem-time,#kid-name,#who'))
+          render();
       }
     );
   }

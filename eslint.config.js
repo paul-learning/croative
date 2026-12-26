@@ -8,7 +8,11 @@ const PAGE = {
   Store: 'readonly',
   Logic: 'readonly',
   Art: 'readonly',
-  createExercises: 'readonly'
+  createExercises: 'readonly',
+  KIDS: 'readonly',
+  KidsArt: 'readonly',
+  createKidsGames: 'readonly',
+  createKids: 'readonly'
 };
 const DEFINES = '^(' + Object.keys(PAGE).join('|') + ')$';
 
@@ -32,5 +36,8 @@ module.exports = [
   },
   { files: ['public/logic.js'], languageOptions: { globals: { module: 'readonly' } } },
   { files: ['public/sw.js'], languageOptions: { globals: globals.serviceworker } },
-  { files: ['test/app.test.js'], languageOptions: { globals: { ...globals.browser, COURSE: 'readonly' } } }
+  {
+    files: ['test/app.test.js', 'test/kids-app.test.js'],
+    languageOptions: { globals: { ...globals.browser, COURSE: 'readonly', KIDS: 'readonly' } }
+  }
 ];

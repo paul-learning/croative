@@ -57,6 +57,12 @@ Nicht ausführen: `docker compose down -v`. Das `-v` löscht die Volumes samt Le
 
 Unter Einstellungen „Tägliche Erinnerung“ stellst du eine Uhrzeit ein und erlaubst einmal Benachrichtigungen. Der Server schickt sie über Web-Push, ein Firebase-Konto ist nicht nötig. Hast du an dem Tag schon geübt, bleibt es still. Das Schlüsselpaar dafür entsteht beim ersten Start und liegt nur in der Datenbank auf dem Server. Die Nachricht selbst läuft nicht über Google: Der Push ist leer, den Text holt das Handy direkt vom Server.
 
+## Kinder
+
+Oben links wechselst du zwischen deinem Konto und den Kindern. Angelegt werden sie unter Einstellungen, „Kinder“, mit Namen und der Angabe, ob sie schon lesen. Wer noch nicht liest, bekommt Spiele nur mit Bildern und Ton. Punkte, Serie, Herzen und Erinnerung gibt es dort nicht, und dein eigener Lernstand bleibt unberührt. Nach einem Neustart der App bist du wieder in deinem Konto.
+
+Neue Sets kommen in `public/kids-course.js`. Danach wie beim Kurs Aufnahmen erzeugen und `node tools/ids.js` ausführen. Die Namen der Kinder liegen nur im Lernstand, nie im Repo.
+
 ## Sicherung
 
 Der Server legt täglich eine Kopie an und behält 14 Tage. Auf deinen Rechner holst du sie so:
@@ -92,6 +98,8 @@ Danach `node tools/ids.js` ausführen und mit einchecken. Das merkt sich die neu
 | `public/exercises.js` | Aufgaben bauen und Antworten bewerten |
 | `public/store.js` | Lernstand speichern und zwischen Geräten zusammenführen |
 | `public/app.js`, `art.js` | Bildschirm und Bedienung, Bilder |
+| `public/kids-course.js`, `kids-games.js` | Inhalte für die Kinder und Aufgaben daraus bauen |
+| `public/kids.js`, `kids.css`, `kids-art.js` | Kinderbereich: Auswahl, Spiele, Aussehen, Bilder |
 | `public/updates.js`, `reminder.js`, `sw.js` | Einstellungen für Updates und Erinnerung, Anzeige der Erinnerung |
 | `server/server.js` | Start und Adressen der Schnittstelle |
 | `server/auth.js`, `progress.js`, `db.js`, `static.js`, `http.js` | Anmeldung, Lernstand, Datenbank samt Sicherung, Dateien, Helfer |

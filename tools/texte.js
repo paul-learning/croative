@@ -4,8 +4,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const kurs = require('./kurs.js');
 
-const { COURSE, AUDIO } = kurs(['course.js', 'audio.js'], ['COURSE', 'AUDIO']);
-const texts = new Map(); // Text → { u: Etappe, t: Text, k: 'w' Wort, 's' Satz oder Name der Stimme }
+const { COURSE, AUDIO, KIDS, createKidsGames } = kurs(
+  ['course.js', 'audio.js', 'kids-course.js', 'kids-games.js'],
+  ['COURSE', 'AUDIO', 'KIDS', 'createKidsGames']
+);
+// Text → { u: Tonpaket, t: Text, k: 'w' Wort, 's' Satz oder Name der Stimme, lang: 'de' bei deutschen Anleitungen }
+const texts = new Map();
 const errors = [];
 const ids = new Set();
 const words = new Set();
@@ -36,6 +40,13 @@ for (const u of COURSE) {
   }
   for (const [voice, line] of u.d.lines) text(u, line, voice);
 }
+
+for (const s of KIDS.sets) {
+  id(s.id);
+  for (const w of s.w) if (!KIDS.words[w]) errors.push(`unbekanntes Wort in ${s.id}: ${w}`);
+}
+for (const [t, lang, k] of createKidsGames(KIDS).spoken())
+  if (!texts.has(t)) texts.set(t, { u: 'kinder', t, k, ...(lang === 'hr' ? {} : { lang }) });
 
 function checkAudio(t) {
   if (!AUDIO[t]) return void errors.push('kein Ton: ' + t);
