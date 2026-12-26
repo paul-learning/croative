@@ -1,0 +1,44 @@
+# Läuft bei jedem Pull Request und nach jedem Merge auf main.
+name: Tests
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # der Update-Test braucht auch die Version von main
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22 # wie im Dockerfile
+          cache: npm
+      - run: npm ci
+      - name: Stil und Tippfehler im Code
+        run: npm run lint
+      - name: Kursdaten und Ton vollständig
+        run: npm run kurs
+      - name: Tests (Server, Lernlogik, Update-Weg, App im Browser)
+        run: npm test
+      - name: Einrichten mit Docker wie auf dem Server
+        run: |
+          ./setup.sh test > /dev/null
+          curl --fail --silent --show-error http://127.0.0.1:8090/health
+          # Der Update-Dienst muss Git haben und die eingespielte Version kennen.
+          want="\"hash\":\"$(git rev-parse --short HEAD)\""
+          for i in $(seq 20); do
+            docker compose exec -T croative cat /update/status.json | grep -F "$want" && exit 0
+            sleep 1
+          done
+          docker compose logs updater
+          exit 1

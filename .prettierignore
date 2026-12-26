@@ -1,0 +1,4 @@
+node_modules/
+# Kursdaten und Tonverzeichnis: eine Zeile pro Eintrag, das bleibt so
+public/course.js
+public/audio.js
