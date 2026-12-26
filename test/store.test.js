@@ -51,6 +51,26 @@ test('„Von vorn beginnen“ gilt auch für andere Geräte', () => {
   assert.deepEqual(merge(reset, phone).done, {});
 });
 
+test('Kinder: beide Geräte behalten alles, Entfernte bleiben weg, Zurücksetzen betrifft sie nicht', () => {
+  const kid = (id, t, done, x) => ({ id, name: id.toUpperCase(), liest: false, t, done, ...x });
+  const a = state({ updated: 9, kids: [kid('a', 1, { k1: 2 }), kid('c', 5, {}, { weg: true, name: '' })] });
+  const b = state({
+    epoch: 1,
+    kids: [kid('a', 2, { k1: 1, k2: 1 }, { liest: true }), kid('b', 1, {}), kid('c', 9, { k1: 1 })]
+  });
+  const m = merge(a, b);
+  assert.ok(same(m, merge(b, a)));
+  assert.deepEqual(
+    m.kids.map(k => [k.id, k.name, k.liest, k.done, !!k.weg]),
+    [
+      ['a', 'A', true, { k1: 2, k2: 1 }, false],
+      ['b', 'B', false, {}, false],
+      ['c', '', false, {}, true]
+    ]
+  );
+  assert.deepEqual(merge({ v: 1, kids: [null, { id: 1 }, 'x'] }, { v: 1 }).kids, []);
+});
+
 test('kaputte oder alte Stände ohne neue Felder machen nichts kaputt', () => {
   const m = merge(
     { v: 1, updated: 300, days: null, done: 'x', srs: { bok: 'kaputt' }, hearts: null, coins: NaN },

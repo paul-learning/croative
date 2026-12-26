@@ -14,15 +14,32 @@ const Store = (() => {
     srs: {},
     badges: {},
     frozen: {},
+    kids: [],
     opts: { goal: 30, sound: true, hearts: true }
   });
   const num = (x, d = 0) => (Number.isFinite(x) ? x : d);
   const obj = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
+  // Kinder: { id, name, liest, t: letzte Änderung, done: { Set: wie oft gespielt }, weg: entfernt }.
+  // Name und Einstellung vom neueren Eintrag. Entfernte bleiben als leerer Eintrag, sonst brächte ein Gerät sie zurück.
+  function mergeKids(a, b) {
+    const out = {};
+    for (const k of [a, b].flatMap(s => (Array.isArray(s.kids) ? s.kids : []))) {
+      if (typeof k?.id !== 'string' || typeof k.name !== 'string') continue;
+      const o = out[k.id],
+        neu = !o || num(k.t) > num(o.t) ? k : o;
+      const done = { ...obj(o?.done) };
+      for (const [set, n] of Object.entries(obj(k.done))) done[set] = Math.max(num(done[set]), num(n));
+      const base = { id: k.id, name: neu.name, liest: !!neu.liest, t: num(neu.t) };
+      out[k.id] = o?.weg || k.weg ? { ...base, name: '', done: {}, weg: true } : { ...base, done };
+    }
+    return Object.values(out).sort((x, y) => (x.id < y.id ? -1 : 1));
+  }
   // Zwei Stände zusammenführen, ohne dass Fortschritt verloren geht (Handy und PC).
   function merge(a, b) {
-    if (num(a.epoch) !== num(b.epoch)) return structuredClone(num(a.epoch) > num(b.epoch) ? a : b);
+    const kids = mergeKids(a, b);
+    if (num(a.epoch) !== num(b.epoch)) return { ...structuredClone(num(a.epoch) > num(b.epoch) ? a : b), kids };
     const neu = num(a.updated) >= num(b.updated) ? a : b,
-      r = { ...blank(), ...structuredClone(neu) };
+      r = { ...blank(), ...structuredClone(neu), kids };
     for (const k of ['days', 'done', 'srs', 'badges', 'frozen', 'opts']) r[k] = obj(r[k]);
     for (const s of [a, b]) {
       for (const [d, v] of Object.entries(obj(s.days))) {
@@ -70,6 +87,11 @@ const Store = (() => {
     },
     save(s) {
       s.updated = Date.now();
+      save(s);
+      push(s);
+    },
+    // Für die Kinder: ohne neue Zeit. Sonst gälten beim Abgleich auch die alten eigenen Münzen dieses Geräts als neuer.
+    saveKids(s) {
       save(s);
       push(s);
     },
