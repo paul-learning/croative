@@ -90,6 +90,11 @@ const Store = (() => {
       save(s);
       push(s);
     },
+    // Für die Kinder: ohne neue Zeit. Sonst gälten beim Abgleich auch die alten eigenen Münzen dieses Geräts als neuer.
+    saveKids(s) {
+      save(s);
+      push(s);
+    },
     keep: save,
     async connect(get, onRemote) {
       const r = window.claude?.use ? claudeRemote : serverRemote;

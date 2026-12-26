@@ -67,8 +67,7 @@ const createKidsGames = KIDS => {
         opts: shuffle([w, ...others(s.w, w, 3)]),
         a: w
       })),
-    odd: (s, n) =>
-      pick(s.odd, n).map(w => ({ t: 'pick', show: 'word', opts: shuffle([w, ...others(s.w, 'škola', 3)]), a: w })),
+    odd: (s, n) => pick(s.odd, n).map(w => ({ t: 'pick', show: 'word', opts: shuffle([w, ...pick(s.bag, 3)]), a: w })),
     doors: s => {
       const w = pick(s.w, 4);
       return [{ t: 'doors', w, ask: pick(w, 3), frage: !!s.frage }];

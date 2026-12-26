@@ -6,6 +6,7 @@ const createKids = app => {
   const { esc, ic, dog } = app;
   const { build } = createKidsGames(KIDS);
   const $ = s => document.querySelector(s);
+  const LONGEST = 8000; // so lange darf eine Aufnahme samt Laden dauern
   const KEY = 'hr-kind'; // nur für diese Sitzung: Ein neuer Start beginnt immer beim eigenen Konto
   const stage = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'kids', hidden: true }));
 
@@ -37,7 +38,16 @@ const createKids = app => {
     free();
     for (const t of texts.filter(Boolean)) {
       // Wird eine Aufnahme von der nächsten verdrängt, meldet der Spieler nie ihr Ende. free beendet dann das Warten.
-      await Promise.race([app.say(t, false, true), new Promise(ok => (free = ok))]);
+      // Nach LONGEST geht es auch weiter, wenn das Netz hängt.
+      let timer;
+      await Promise.race([
+        app.say(t, false, true),
+        new Promise(ok => {
+          free = ok;
+          timer = setTimeout(ok, LONGEST);
+        })
+      ]);
+      clearTimeout(timer);
       if (id !== talk) return false;
     }
     return true;
@@ -88,8 +98,11 @@ const createKids = app => {
   }
 
   // ---------- Verwaltung in den Einstellungen ----------
-  const settings = () =>
-    `<h2 id="kinder">Kinder</h2><p>Eigene Spiele ohne Punkte, Serie und Erinnerung. Oben links wechselst du zwischen dir und den Kindern.</p>${list()
+  function settings() {
+    // Beim Neuzeichnen behalten, was schon eingetippt ist
+    const typed = $('#kid-name')?.value || '',
+      checked = $('#kid-reads')?.checked;
+    return `<h2 id="kinder">Kinder</h2><p>Eigene Spiele ohne Punkte, Serie und Erinnerung. Oben links wechselst du zwischen dir und den Kindern.</p>${list()
       .map(k => {
         const own = sets(k),
           n = own.filter(s => k.done?.[s.id]).length;
@@ -97,7 +110,8 @@ const createKids = app => {
       })
       .join(
         ''
-      )}<form id="kid-form"><label for="kid-name">Name des Kindes</label><input id="kid-name" maxlength="20" autocomplete="off"><label class="sw">Kann schon lesen<input type="checkbox" id="kid-reads"></label><button class="plain">Kind hinzufügen</button><p id="kid-note" role="status">${esc(note)}</p></form>`;
+      )}<form id="kid-form"><label for="kid-name">Name des Kindes</label><input id="kid-name" maxlength="20" autocomplete="off" value="${esc(typed)}"><label class="sw">Kann schon lesen<input type="checkbox" id="kid-reads" ${checked ? 'checked' : ''}></label><button class="plain">Kind hinzufügen</button><p id="kid-note" role="status">${esc(note)}</p></form>`;
+  }
   const change = (id, x) => {
     const k = list().find(y => y.id === id);
     if (!k) return;
@@ -167,7 +181,11 @@ const createKids = app => {
         for (const w of s.w) {
           s.now = w;
           draw();
-          if (!(await speak(w)) || g?.s !== s) return;
+          const said = speak(w),
+            id = talk;
+          // Auch ohne Ton lange genug offen lassen, um es sich zu merken
+          await Promise.all([said, new Promise(ok => setTimeout(ok, 1100))]);
+          if (id !== talk || g?.s !== s) return;
         }
         s.now = null;
         s.open = null;
@@ -184,10 +202,10 @@ const createKids = app => {
         if (w === s.ask[s.n]) {
           s.found.push(w);
           app.beep(true);
-          s.n++;
           await speak(w);
           later(s, 500, () => {
             s.open = null;
+            s.n++;
             if (s.n >= s.ask.length) return forward();
             draw();
             speak(GAMES.doors.ask(s));
@@ -266,10 +284,16 @@ const createKids = app => {
       ask: s => (s.read ? '' : s.want.filter(w => !s.in.includes(w))),
       own: s => s.read,
       view: s =>
-        `${s.read ? `<ul class="k-list">${s.want.map(w => `<li class="${s.in.includes(w) ? 'ok' : ''}">${hr(w)}</li>`).join('')}</ul>` : ear()}<div class="k-grid three">${s.items.map(w => (s.in.includes(w) ? '<span class="k-card gone"></span>' : btn('tap', w, img(w), 'k-card', KIDS.words[w][0]))).join('')}</div><div class="k-basket"><div>${s.in.map(img).join('')}</div>${KidsArt.basket}</div>${next(s.read && s.in.length === s.want.length)}`,
+        `${s.read ? `<ul class="k-list">${s.want.map(w => `<li class="${s.in.includes(w) ? 'ok' : ''}">${hr(w)}</li>`).join('')}</ul>` : ear()}<div class="k-grid three ${s.misses > 1 ? 'tipp' : ''}">${s.items.map(w => (s.in.includes(w) ? '<span class="k-card gone"></span>' : btn('tap', w, img(w), s.want.includes(w) ? 'k-card a' : 'k-card', KIDS.words[w][0]))).join('')}</div><div class="k-basket"><div>${s.in.map(img).join('')}</div>${KidsArt.basket}</div>${next(s.read && s.in.length === s.want.length)}`,
       tap(s, w) {
         if (s.in.length === s.want.length) return;
-        if (!s.want.includes(w)) return (wobble(w), speak(w, ...GAMES.basket.ask(s)));
+        if (!s.want.includes(w)) {
+          s.misses = (s.misses || 0) + 1;
+          draw();
+          wobble(w);
+          return speak(w, ...GAMES.basket.ask(s));
+        }
+        s.misses = 0;
         s.in.push(w);
         if (s.in.length === s.want.length) return hit(w, w);
         app.beep(true);
@@ -413,6 +437,7 @@ const createKids = app => {
   function quit() {
     if (!g) return;
     silence();
+    $('#noaudio').hidden = true;
     g = null;
     draw();
   }
@@ -478,11 +503,15 @@ const createKids = app => {
     if (e.target.id !== 'kid-form') return;
     e.preventDefault();
     const name = $('#kid-name').value.trim();
-    if (name) add(name, $('#kid-reads').checked);
+    if (name) {
+      add(name, $('#kid-reads').checked);
+      $('#kid-name').value = '';
+      $('#kid-reads').checked = false;
+    }
     note = name ? `${name} ist oben in der Auswahl.` : 'Bitte gib einen Namen ein.';
     app.render();
     note = '';
   });
 
-  return { kid, busy: () => !!g, picker, home, settings, quit };
+  return { kid, busy: () => !!g, picker, home, settings, quit, disarm: () => (armed = null) };
 };

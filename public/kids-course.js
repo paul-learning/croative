@@ -154,6 +154,7 @@ const KIDS = {
       hr: 'Škola',
       icon: ['🎒', '✏️'],
       w: ['škola', 'knjiga', 'olovka', 'torba', 'škare', 'ravnalo'],
+      bag: ['knjiga', 'olovka', 'škare', 'ravnalo'], // gehört hinein
       odd: ['krava', 'riba', 'torta', 'sladoled', 'žaba', 'krevet'],
       sentences: [
         ['Ovo je moja knjiga.', 'Das ist mein Buch.', 'knjiga'],

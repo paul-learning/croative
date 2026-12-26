@@ -23,6 +23,7 @@ test('jede Aufgabe hat genau eine Lösung', () => {
           assert.equal(new Set(s.opts).size, s.opts.length, info);
           assert.equal(s.opts.filter(w => w === s.a).length, 1, info);
         }
+        if (s.k === 'odd') assert.ok(!s.opts.includes('torba') && !set.bag.includes(s.a), info);
         if (s.t === 'monster') assert.equal(new Set(s.opts.map(o => JSON.stringify(o))).size, 3, info);
         if (s.t === 'basket') assert.ok(s.want.every(w => s.items.includes(w)) && s.items.length === 6, info);
         if (s.t === 'doors') assert.ok(s.w.length === 4 && s.ask.every(w => s.w.includes(w)), info);

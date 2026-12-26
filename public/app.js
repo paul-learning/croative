@@ -104,7 +104,7 @@
     hush,
     beep,
     state: () => S,
-    save: () => Store.save(S),
+    save: () => Store.saveKids(S),
     render: () => render(),
     go(t) {
       history.replaceState(null, '', '#' + t);
@@ -254,6 +254,7 @@
   function go(t, keep) {
     tab = V[t] && t !== 'unit' ? t : 'lernen';
     armed = false;
+    kids.disarm();
     render();
     if (!keep) scrollTo(0, 0);
   }

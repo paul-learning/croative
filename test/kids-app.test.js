@@ -125,6 +125,27 @@ test('auf den Lautsprecher tippen, während das Lob läuft, hält das Spiel nich
   assert.deepEqual(errors, []);
 });
 
+test('hängt der Ton, laufen die Spiele trotzdem weiter', async t => {
+  const { page, errors } = await openApp(t, { init: hurry });
+  await addKid(page, 'Tin', false);
+  await page.selectOption('#who', { label: 'Tin' });
+  await page.route('**/audio/*.mp3', () => {}); // antwortet nie
+  assert.ok((await play(page, 'k5')).has('doors'));
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  assert.deepEqual(errors, []);
+});
+
+test('Spielen auf einem alten Gerät setzt eigene Münzen und Einstellungen nicht zurück', async t => {
+  const { page, saved, otherDevice } = await openApp(t, { init: hurry });
+  await addKid(page, 'Tin', false);
+  const s = await saved(x => x.kids.length === 1);
+  await page.selectOption('#who', { label: 'Tin' });
+  await otherDevice({ ...s, updated: Date.now(), coins: 500, freezes: 2, opts: { ...s.opts, goal: 60 } });
+  await play(page, 'k1');
+  const after = await saved(x => x.kids[0].done.k1);
+  assert.deepEqual([after.coins, after.freezes, after.opts.goal], [500, 2, 60]);
+});
+
 test('wechseln, neu laden, zurück zum eigenen Konto, entfernen', async t => {
   const { page, errors, saved } = await openApp(t);
   await addKid(page, '<b>Lea', true);
