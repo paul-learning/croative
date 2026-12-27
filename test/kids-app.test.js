@@ -2,6 +2,12 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { openApp } = require('./browser.js');
+const kurs = require('../tools/kurs.js');
+
+const { KIDS, createKidsReport } = kurs(
+  ['kids-course.js', 'kids-english.js', 'kids-report.js'],
+  ['KIDS', 'createKidsReport']
+);
 
 // Läuft vor der App: Ton ist sofort zu Ende und Pausen sind kurz, sonst dauert ein Durchgang Minuten.
 // played zählt die Aufnahmen.
@@ -94,7 +100,23 @@ for (const [name, reads, ids, lang] of [
       await page.click('.k-end [data-kid=quit]');
       await page.locator(`[data-x=${id}] .k-paw`).waitFor();
     }
+    assert.ok(!(await page.content()).includes('auf Anhieb'), 'Das Kind sieht keine Auswertung');
     const after = await saved(s => Object.keys(s.kids[0].done).length === ids.length);
+    const { log } = after.kids[0];
+    assert.deepEqual(
+      log.map(x => [x.s, x.e]),
+      ids.map(id => [id, 1])
+    );
+    const { SKILLS } = createKidsReport(KIDS);
+    for (const x of log) assert.ok(x.r.length, x.s + ' ohne Ergebnis');
+    for (const [k, w] of log.flatMap(x => x.r)) {
+      assert.ok(
+        SKILLS.some(([, kinds]) => kinds.includes(k)),
+        k
+      );
+      assert.ok(w || k === 'monster', k);
+    }
+    assert.ok(log.some(x => x.r.some(r => r[2])) && log.some(x => x.r.some(r => !r[2])));
     for (const k of ['days', 'done', 'srs', 'badges', 'coins', 'hearts', 'freezes', 'frozen'])
       assert.deepEqual(after[k], before[k], 'Eigener Lernstand verändert: ' + k);
     assert.deepEqual(errors, []);
@@ -282,4 +304,76 @@ test('Schreiben: erst Hilfe, dann vormachen, und am Ende kommt das Wort noch ein
     await page.waitForTimeout(15);
   }
   assert.equal(asked.at(-1), german);
+});
+
+test('Lernübersicht: Runden, Abbruch und Ergebnisse je Kind, nur für das erste Konto', async t => {
+  const { page, errors, saved } = await openApp(t, { init: hurry });
+  await addKid(page, '<b>Lea', true);
+  await addKid(page, 'Tin', false);
+  const open = async () => {
+    await page.click('#go-mehr');
+    await page.click('#m-uebersicht');
+  };
+  await open();
+  await page.getByText('Hier hat <b>Lea noch nichts gespielt.').waitFor();
+  await page.click('#m-back');
+  await page.selectOption('#who', { label: 'Tin' });
+  await play(page, 'k1');
+  await page.click('.k-end [data-kid=quit]');
+  // Nach einer Antwort abbrechen: Die Runde steht da, zählt aber nicht als gespielt
+  await page.click('[data-kid=play][data-x=k2]');
+  await page.waitForFunction(run => {
+    if (document.querySelector('#kids .bar i').style.width > '20%') return true;
+    new Function('return ' + run)()({ wrong: false });
+    return false;
+  }, step.toString());
+  await page.click('.k-quit');
+  const s = await saved(x => x.kids.some(k => k.log?.length === 2));
+  const tin = s.kids.find(k => k.log);
+  assert.deepEqual(
+    tin.log.map(x => [x.s, x.e]),
+    [
+      ['k1', 1],
+      ['k2', 0]
+    ]
+  );
+  assert.deepEqual(tin.done, { k1: 1 });
+  await page.selectOption('#who', { label: 'Ana' });
+  await open();
+  await page.getByRole('button', { name: 'Tin' }).click();
+  const text = await page.locator('#report').innerText();
+  for (const x of ['2 Runden', '1-mal zu Ende gespielt', '1-mal abgebrochen', 'Hören und verstehen', 'Heute, '])
+    assert.ok(text.includes(x), x + ' fehlt in: ' + text);
+  assert.equal(await page.locator('[data-rlang]').count(), 0, 'Englisch nur für Kinder, die lesen');
+  await page.getByRole('button', { name: '<b>Lea' }).click();
+  await page.getByRole('button', { name: 'Englisch' }).click();
+  await page.getByText('noch nichts gespielt').waitFor();
+  assert.deepEqual(errors, []);
+});
+
+test('Handy weglegen sichert die laufende Runde, danach geht sie als dieselbe weiter', async t => {
+  const { page, saved } = await openApp(t, { init: hurry });
+  await addKid(page, 'Tin', false);
+  await page.selectOption('#who', { label: 'Tin' });
+  await page.click('[data-kid=play][data-x=k5]');
+  await page.locator('#kids .k-card').first().waitFor();
+  await page.evaluate(() => {
+    const now = Date.now;
+    Date.now = () => now() + 20e3; // zwanzig Sekunden später
+    const hide = on => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: on });
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    hide(true);
+    Date.now = () => now() + 3600e3; // eine Stunde Pause zählt nicht
+    hide(false);
+  });
+  const [half] = (await saved(s => s.kids[0].log?.length)).kids[0].log;
+  assert.equal(half.e, 0);
+  assert.ok(half.d >= 20 && half.d < 40, String(half.d));
+  for (let i = 0; i < 1500 && (await page.evaluate(step, { wrong: false })) !== 'ende'; i++)
+    await page.waitForTimeout(15);
+  const { log } = (await saved(s => s.kids[0].log[0].e)).kids[0];
+  assert.equal(log.length, 1);
+  assert.ok(log[0].t === half.t && log[0].d < 300, JSON.stringify(log[0]));
 });

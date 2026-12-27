@@ -50,10 +50,17 @@ test('Passwort ändern, Gast anlegen, als Gast anmelden, Gast entfernen', async 
   assert.equal(await page.locator('#pw').innerHTML(), '', 'Gäste ändern kein Passwort');
   await page.click('#m-back');
   await page.locator('#m-konto').waitFor();
-  assert.equal(await page.locator('#m-gaeste, #m-version').count(), 0, 'Gäste sehen die Verwaltung nicht');
+  assert.equal(
+    await page.locator('#m-gaeste, #m-version, #m-uebersicht').count(),
+    0,
+    'Gäste sehen die Verwaltung nicht'
+  );
   await page.evaluate(() => (location.hash = 'mehr/gaeste'));
   await page.waitForTimeout(200);
   assert.equal(await page.locator('#gast').count(), 0, 'auch nicht über die Adresse');
+  await page.evaluate(() => (location.hash = 'mehr/uebersicht'));
+  await page.waitForTimeout(200);
+  assert.ok(!(await page.locator('#app').innerText()).includes('Noch kein Kind angelegt'));
 
   await menu(page, 'konto');
   await page.click('#logout');

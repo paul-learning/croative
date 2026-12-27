@@ -53,7 +53,9 @@ const createKids = app => {
     };
   }
   let active = null, // id des Kindes, null ist das eigene Konto
-    g = null, // laufende Runde: { set, steps, i, s: Aufgabe samt Spielstand }
+    // laufende Runde: { set, steps, i, s: Aufgabe samt Spielstand, und für die Lernübersicht
+    //   t: Beginn, ms: Spielzeit, last: letzte Eingabe, res: Ergebnisse, over: zu Ende gespielt }
+    g = null,
     talk = 0,
     free = () => {},
     armed = null, // Kind, dessen „Entfernen“ einmal angetippt wurde
@@ -244,21 +246,35 @@ const createKids = app => {
   // ---------- Spiele ----------
   // init: Spielstand ergänzen. view: Inhalt. ask: was gesprochen wird. tap: Antwort.
   // own: Die Aufgabe hat einen eigenen Weiter-Knopf und geht nicht von selbst weiter.
+  // item: Wort oder Satz, um den es geht, '' ohne bestimmtes Wort. Fehlt es, zählt die Aufgabe nicht für die Übersicht.
   const opt = (s, x, body, label) =>
     btn('tap', x, body, `k-card ${s.out?.includes(x) ? 'out' : ''} ${s.hit === x ? 'hit' : ''}`, label, !!s.hit);
   const next = (show = true) =>
     show ? `<button class="cta k-next" data-kid="next" aria-label="Weiter">${reads() ? 'Weiter' : ARROW}</button>` : '';
   const ARROW =
     '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  // misses steuert die Hilfe und beginnt bei manchen Spielen nach jedem Treffer neu, bad zählt für die Lernübersicht.
+  function oops(s) {
+    s.misses = (s.misses || 0) + 1;
+    s.bad = (s.bad || 0) + 1;
+  }
+  // Merkt sich für die Lernübersicht, ob w auf Anhieb richtig war. Das Kind bekommt davon nichts zu sehen.
+  function grade(s, w) {
+    const heard = s.listen || (s.t === 'basket' && !s.read);
+    g.res.push([heard ? 'ear' : s.k, english(w) ? 'en:' + plain(w) : w, s.bad || 0]);
+    s.bad = 0;
+  }
   function miss(x) {
     const s = g.s;
     s.out = [...(s.out || []), x];
-    s.misses = (s.misses || 0) + 1;
+    oops(s);
     draw();
   }
   function hit(x, text, wait = 700) {
     const s = g.s;
     s.hit = x;
+    const item = GAMES[s.t].item?.(s);
+    if (item !== undefined) grade(s, item);
     app.beep(true);
     draw();
     // Erst den Klang, dann das Wort, dann weiter. Ohne Ton geht es nach der Pause trotzdem weiter.
@@ -285,6 +301,7 @@ const createKids = app => {
       }
     },
     pick: {
+      item: s => s.a,
       ask: s => s.say,
       own: s => !!s.text && !!s.de,
       view: s => `${s.pic ? `<div class="k-pic">${img(s.pic)}</div>${KIDS.words[s.pic][1] ? `<p class="k-ask">${esc(KIDS.words[s.pic][0])}</p>` : ''}` : ''}${s.text ? `<p class="k-text">${s.say ? ear('Vorlesen') : ''}${hr(s.text)}</p>` : s.say ? ear() : ''}${s.hit && s.de ? `<p class="k-de">${esc(s.de)}</p>` : ''}
@@ -388,11 +405,12 @@ const createKids = app => {
           .join('')}</div>`,
       tap(s, w) {
         if (w !== s.order[s.n]) {
-          s.misses = (s.misses || 0) + 1;
+          oops(s);
           draw();
           return (wobble(w), speak(w, s.order[s.n]));
         }
         s.colors[s.n++] = KIDS.words[w][1];
+        grade(s, w);
         s.misses = 0;
         app.beep(true);
         draw();
@@ -409,12 +427,13 @@ const createKids = app => {
       tap(s, w) {
         if (s.in.length === s.want.length) return;
         if (!s.want.includes(w)) {
-          s.misses = (s.misses || 0) + 1;
+          oops(s);
           draw();
           wobble(w);
           return speak(w, ...GAMES.basket.ask(s));
         }
         s.misses = 0;
+        grade(s, w);
         s.in.push(w);
         if (s.in.length === s.want.length) return hit(w, w);
         app.beep(true);
@@ -423,6 +442,7 @@ const createKids = app => {
       }
     },
     build: {
+      item: s => s.say,
       init: () => ({ used: [] }),
       own: () => true,
       ask: s => (s.gap ? '' : s.say),
@@ -432,7 +452,7 @@ const createKids = app => {
       },
       tap(s, x) {
         if (s.tiles[+x] !== s.parts[s.used.length]) {
-          s.misses = (s.misses || 0) + 1;
+          oops(s);
           draw();
           return wobble(x);
         }
@@ -443,6 +463,7 @@ const createKids = app => {
       }
     },
     write: {
+      item: s => (s.again ? undefined : s.word), // gerade erst abgeschrieben, das zählt nicht noch einmal
       own: () => true,
       view: s => {
         const [de, pic] = KIDS.words[s.word];
@@ -462,7 +483,7 @@ const createKids = app => {
       type(s, typed) {
         if (s.hit || !typed.trim()) return;
         if (written(s.word, typed)) return hit('fertig', s.word);
-        s.misses = (s.misses || 0) + 1;
+        oops(s);
         s.hint = hint(s.word, typed);
         // Beim ersten Mal verbessern, danach steht das Wort da und wird frisch abgeschrieben
         s.typed = s.misses > 1 ? '' : typed;
@@ -476,6 +497,7 @@ const createKids = app => {
       }
     },
     look: {
+      item: s => s.say,
       ask: s => (s.listen || s.hit ? s.say : ''),
       view: s =>
         `${s.listen ? ear() : ''}${s.listen && !s.hit ? '' : `<p class="k-text">${hr(s.say)}</p>`}<div class="k-grid ${s.misses > 1 && !s.hit ? 'tipp' : ''}">${s.opts.map(([c, w], i) => opt(s, String(i), coloured(c, w), `${KIDS.words[w][0]}, ${KIDS.words[c][0]}`).replace('k-card', i === s.a ? 'k-card a' : 'k-card')).join('')}</div>`,
@@ -501,6 +523,7 @@ const createKids = app => {
       }
     },
     monster: {
+      item: () => '',
       own: () => true,
       view: s => {
         const m = s.opts[s.a];
@@ -536,6 +559,7 @@ const createKids = app => {
         `<ul class="k-clues">${KIDS.tips.map(([t, de]) => `<li>${btn('say', t, ic.ear, '', 'Vorlesen')}<span>${hr(t)}<small>${esc(de)}</small></span></li>`).join('')}</ul>${next()}`
     },
     cat: {
+      item: s => KIDS.places[s.place][0],
       own: () => true,
       view: s => {
         const [text, de] = KIDS.places[s.place];
@@ -559,6 +583,7 @@ const createKids = app => {
       tap: (s, x) => (+x === s.place ? hit('ja', KIDS.places[s.place][0]) : miss(x))
     },
     truth: {
+      item: s => KIDS.places[s.says][0],
       own: () => true,
       view: s => {
         const [, , x, y] = KIDS.places[s.place],
@@ -578,14 +603,36 @@ const createKids = app => {
     KidsArt.monster(Object.fromEntries(Object.entries(m).map(([k, i]) => [k, KIDS.monster[k][i][2]])));
 
   // ---------- Ablauf ----------
+  // Spielzeit: Pausen zwischen zwei Eingaben zählen höchstens eine Minute, sonst zählte ein liegengelassenes Handy mit.
+  const PAUSE = 60e3;
+  function tick() {
+    if (!g) return;
+    const now = Date.now();
+    g.ms += Math.max(0, Math.min(now - g.last, PAUSE));
+    g.last = now;
+  }
+  // Trägt die Runde für die Lernübersicht ein (Form in store.js) oder ergänzt sie. Kurz hineinschauen zählt nicht.
+  function record(end) {
+    if (!g || g.over) return false;
+    tick();
+    const k = kid();
+    if (!k || (!end && !g.res.length && g.ms < 10e3)) return false;
+    const round = { t: g.t, s: g.set.id, d: Math.round(g.ms / 1000), e: end ? 1 : 0, r: [...g.res] };
+    k.log = [...(k.log || []).filter(x => x.t !== g.t), round];
+    g.over = end;
+    return true;
+  }
+  const keep = () => record(false) && app.save();
   function start(id) {
     const set = id === 'own' ? ownSet(kid()) : KIDS.sets.find(s => s.id === id);
     if (!set) return;
-    g = { set, steps: build(set), i: -1, s: null };
+    const now = Date.now();
+    g = { set, steps: build(set), i: -1, s: null, t: now, last: now, ms: 0, res: [] };
     forward();
   }
   function forward() {
     silence();
+    tick();
     g.i++;
     if (g.i >= g.steps.length) return finish();
     const s = g.steps[g.i];
@@ -608,6 +655,7 @@ const createKids = app => {
     const k = kid();
     if (k) {
       (k.done ||= {})[g.set.id] = (k.done[g.set.id] || 0) + 1;
+      record(true);
       app.save();
     }
     const s = (g.s = { t: 'end' });
@@ -618,6 +666,7 @@ const createKids = app => {
   }
   function quit() {
     if (!g) return;
+    keep();
     silence();
     $('#noaudio').hidden = true;
     g = null;
@@ -666,11 +715,18 @@ const createKids = app => {
       if (armed !== x) armed = x;
       else {
         armed = null;
-        change(x, { weg: true, name: '', done: {} });
+        change(x, { weg: true, name: '', done: {}, log: [] });
       }
       app.render();
     }
   };
+  for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, tick);
+  // Handy weggelegt oder App geschlossen: Die Runde bis hierher sichern. Kommt das Kind zurück, geht sie weiter.
+  document.addEventListener('visibilitychange', () => {
+    if (!g) return;
+    if (document.hidden) keep();
+    else g.last = Date.now();
+  });
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-kid]');
     if (b && !b.disabled) DO[b.dataset.kid](b.dataset.x);

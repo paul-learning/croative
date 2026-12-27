@@ -87,6 +87,28 @@ test('eigene Wörter der Kinder: die neueren gelten, ein Gerät mit alter Versio
   assert.ok(!('en' in merge(kid(1, { t: 1, w: 'x' }), kid(2)).kids[0]));
 });
 
+test('Spielrunden der Kinder: beide Geräte zählen, die weiter gespielte Fassung gilt, alte verlieren nur Einzelheiten', () => {
+  const kid = (log, x) => ({ v: 1, kids: [{ id: 'a', name: 'A', liest: true, t: 1, done: {}, log, ...x }] });
+  const round = (t, x) => ({ t, s: 'k1', d: 60, e: 1, r: [['ear', 'pas', 0]], ...x });
+  const early = round(2, { d: 20, e: 0, r: [] });
+  for (const [a, b] of [
+    [kid([round(1), early]), kid([round(2), round(3)])],
+    [kid([round(2), round(3)]), kid([round(1), early])]
+  ])
+    assert.deepEqual(merge(a, b).kids[0].log, [round(1), round(2), round(3)]);
+  assert.deepEqual(merge(kid([round(1)]), kid()).kids[0].log, [round(1)], 'alte App-Version kennt sie nicht');
+  assert.ok(!('log' in merge(kid(), kid()).kids[0]));
+  assert.ok(!('log' in merge(kid([round(1)]), kid([], { weg: true })).kids[0]), 'entfernt heißt auch ohne Runden');
+  assert.deepEqual(merge(kid('x'), kid([null, { t: 'x' }, { t: 5, s: 'k1', r: [1, ['ear']] }])).kids[0].log, [
+    { t: 5, s: 'k1', d: 0, e: 0, r: [] }
+  ]);
+  const many = Array.from({ length: 600 }, (_, i) => round(i + 1));
+  const full = merge(kid(many), kid());
+  const { log } = full.kids[0];
+  assert.deepEqual([log.length, log[0].t, log.filter(x => x.r.length).length], [500, 101, Store.DETAILS]);
+  assert.ok(same(full, merge(full, full)));
+});
+
 test('kaputte oder alte Stände ohne neue Felder machen nichts kaputt', () => {
   const m = merge(
     { v: 1, updated: 300, days: null, done: 'x', srs: { bok: 'kaputt' }, hearts: null, coins: NaN },
