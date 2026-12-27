@@ -68,7 +68,7 @@ const Store = (() => {
   const sorted = (_, x) =>
     obj(x) === x ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x;
   const same = (a, b) => JSON.stringify(a, sorted) === JSON.stringify(b, sorted);
-  // mine: Konto, dem der Stand auf dieser Seite gehört. found: Beim Laden lag schon einer im Browser.
+  // mine: Konto, dem der Stand auf dieser Seite gehört. found: Es gibt hier schon einen gespeicherten.
   let mine = null,
     found = false;
   // Meldet sich im selben Browser ein anderes Konto an, etwa ein Gast, darf es den alten Stand nicht übernehmen.
@@ -88,6 +88,7 @@ const Store = (() => {
   const save = s => {
     try {
       if (localStorage.getItem(OWNER) !== mine) return; // in einem anderen Tab ist jetzt jemand anderes angemeldet
+      found = true;
       localStorage.setItem(KEY, JSON.stringify(s));
     } catch {}
   };

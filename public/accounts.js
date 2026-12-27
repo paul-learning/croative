@@ -4,6 +4,7 @@ window.Accounts = (() => {
   let guests = null,
     no = false,
     loading = false,
+    failed = false,
     list = null,
     note = null;
   const el = (t, text, p = {}) =>
@@ -167,7 +168,14 @@ window.Accounts = (() => {
     for (const [id, build] of Object.entries(AREAS)) {
       const box = document.getElementById(id);
       if (!box) delete shown[id];
-      else if (!guests) return void load();
+      else if (failed) {
+        const again = el('button', 'Noch einmal versuchen', { className: 'plain' });
+        again.onclick = () => {
+          failed = false;
+          draw();
+        };
+        box.replaceChildren(el('p', 'Dieser Bereich lässt sich gerade nicht laden.'), again);
+      } else if (!guests) return void load();
       else box.replaceChildren(...(shown[id] ||= build()));
     }
   }
@@ -178,9 +186,10 @@ window.Accounts = (() => {
       ({ guests } = await api('guests'));
     } catch (e) {
       if (e.code === 403) no = true;
+      else failed = true;
     }
     loading = false;
-    if (guests) draw();
+    draw();
   }
   draw();
   return { draw };

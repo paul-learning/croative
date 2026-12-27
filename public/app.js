@@ -236,7 +236,7 @@
       return `<section class="page"><div class="in">${
         page
           ? `<button class="plain" id="m-back" data-tab="mehr"><span aria-hidden="true">‹</span> Einstellungen</button><h1>${page.title}</h1>${page.view()}`
-          : `<h1>Einstellungen</h1>${MENU.filter(m => !m.admin)
+          : `<h1>Einstellungen</h1>${MENU.filter(m => !m.admin && visible(m))
               .map(row)
               .join(
                 ''
@@ -244,7 +244,7 @@
       }</div></section>`;
     }
   };
-  // Untermenüs der Einstellungen, erreichbar als #mehr/ID. admin: nur für das erste Konto.
+  // Untermenüs der Einstellungen, erreichbar als #mehr/ID. admin: nur für das erste Konto. server: nicht im Claude-Artefakt.
   // Leere Kästen mit id füllen updates.js, reminder.js und accounts.js. Die Rechte prüft der Server.
   const MENU = [
     {
@@ -271,6 +271,7 @@
       title: 'Erinnerung und App',
       text: 'Tägliche Nachricht, Symbol auf dem Handy',
       icon: ic.bell,
+      server: true,
       view: () => '<div id="rem"></div><div id="inst"></div>'
     },
     {
@@ -298,7 +299,7 @@
       view: () => '<div id="upd"></div>'
     }
   ];
-  const visible = m => !m.admin || Store.admin;
+  const visible = m => (!m.admin || Store.admin) && !(m.server && window.claude);
   function render() {
     if (kids.kid()) return void (app.innerHTML = kids.home());
     app.innerHTML = top() + `<main>${V[tab]()}</main>` + nav();

@@ -124,3 +124,40 @@ test('zweiter offener Tab gibt seinen Stand nicht an den Gast weiter', async t =
   assert.equal(guest.server.state?.opts.goal ?? 30, 30);
   assert.equal((await saved(s => s.kids.length)).kids[0].name, 'Mia');
 });
+
+test('auch ein Tab, der den Server nie erreicht hat, gibt nichts an den Gast weiter', async t => {
+  const { page } = await openApp(t);
+  await menu(page, 'gaeste');
+  await page.fill('#guest-name', 'luka');
+  await page.fill('#guest-pw', 'gast-passwort');
+  await page.click('#guest-go');
+  await message(page, '#guest-msg', 'Angelegt');
+  const other = await page.context().newPage();
+  await other.route('**/api/progress', r => r.abort());
+  await other.goto(page.url());
+  await menu(other, 'kinder');
+  await other.fill('#kid-name', 'Mia');
+  await other.click('#kid-form button');
+  await menu(page, 'konto');
+  await page.click('#logout');
+  await signIn(page, 'luka', 'gast-passwort');
+  await page.getByText('Angemeldet als luka').waitFor();
+  await other.unroute('**/api/progress');
+  await other.evaluate(() => window.dispatchEvent(new Event('online')));
+  await other.waitForLoadState('networkidle');
+  await menu(other, 'konto');
+  await other.getByText('Angemeldet als luka').waitFor();
+  const guest = await other.evaluate(async () => (await fetch('/api/progress')).text());
+  assert.ok(!guest.includes('Mia'));
+});
+
+test('Gastzugänge: nach einem Netzfehler geht es mit einem Tipp weiter', async t => {
+  const { page } = await openApp(t);
+  await page.route('**/api/guests', r => r.abort());
+  await menu(page, 'gaeste');
+  const again = page.getByRole('button', { name: 'Noch einmal versuchen' });
+  await again.waitFor();
+  await page.unroute('**/api/guests');
+  await again.click();
+  await page.waitForSelector('#guest-name');
+});
