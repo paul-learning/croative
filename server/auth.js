@@ -65,7 +65,11 @@ module.exports = db => {
     if (v.error) return v;
     const token = crypto.randomBytes(32).toString('base64url');
     db.prepare('DELETE FROM sessions WHERE expires<?').run(Date.now());
-    db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(sha(token), v.user.id, Date.now() + DAYS * 864e5);
+    // Nur, wenn das geprüfte Passwort noch gilt. Es kann sich während der Prüfung geändert haben.
+    const { changes } = db
+      .prepare('INSERT INTO sessions SELECT ?, id, ? FROM users WHERE id=? AND hash=?')
+      .run(sha(token), Date.now() + DAYS * 864e5, v.user.id, v.user.hash);
+    if (!changes) return { code: 403, error: 'Name oder Passwort stimmt nicht.' };
     return { user: v.user, cookie: cookie(req, token, DAYS * 86400) };
   }
   function logout(req) {
@@ -89,7 +93,10 @@ module.exports = db => {
     if (!validPassword(password)) return [400, { error: PASSWORD_HELP }];
     const v = await verify(req, user.name, current);
     if (v.error) return [v.code, { error: v.code === 403 ? 'Das bisherige Passwort stimmt nicht.' : v.error }];
-    db.prepare('UPDATE users SET salt=?, hash=? WHERE id=?').run(...(await seal(password)), user.id);
+    const { changes } = db
+      .prepare('UPDATE users SET salt=?, hash=? WHERE id=? AND hash=?')
+      .run(...(await seal(password)), user.id, v.user.hash);
+    if (!changes) return [409, { error: 'Das Passwort wurde gerade an anderer Stelle geändert.' }];
     db.prepare('DELETE FROM sessions WHERE user_id=? AND token<>?').run(user.id, sha(tokenOf(req)));
     return [200, { ok: true }];
   }

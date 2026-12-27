@@ -101,6 +101,10 @@ window.Accounts = (() => {
       if (!armed) {
         armed = true;
         remove.textContent = 'Samt Lernstand entfernen? Noch einmal tippen';
+        setTimeout(() => {
+          armed = false;
+          remove.textContent = 'Entfernen';
+        }, 6000);
         return;
       }
       act(remove, note, async () => {

@@ -49,7 +49,10 @@ function serve() {
       return send(res, 200, { user: user.name, admin: !!user.admin, ...progress.read(user.id) });
     if (req.method !== 'PUT') return send(res, 404, {});
     if (!isJson(req)) return send(res, 415, {});
-    return send(res, ...progress.write(user.id, await readJson(req, 2e6)));
+    const b = await readJson(req, 2e6);
+    // Ein offener Tab kann noch zu einem anderen Konto gehören als die Anmeldung. Ältere Tabs schicken keinen Namen.
+    if (b?.user && b.user !== user.name) return send(res, 412, { error: 'Es ist ein anderes Konto angemeldet.' });
+    return send(res, ...progress.write(user.id, b));
   }
   async function logoutApi(req, res, user, sub) {
     if (sub !== '' || req.method !== 'POST') return send(res, 404, {});
@@ -86,7 +89,7 @@ function serve() {
     const b = await readJson(req, 2000);
     const v = await auth.login(req, b?.name, b?.password);
     if (v.error) return send(res, v.code, { error: v.error });
-    return send(res, 200, { ok: true }, { 'set-cookie': v.cookie });
+    return send(res, 200, { ok: true, user: v.user.name, admin: !!v.user.admin }, { 'set-cookie': v.cookie });
   }
 
   async function handle(req, res) {

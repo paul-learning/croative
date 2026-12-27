@@ -78,3 +78,30 @@ for (const known of [true, false])
     assert.ok(!(await page.content()).includes('Mia'), 'nicht auf dem Bildschirm');
     assert.equal((await saved(s => s.kids.length)).kids[0].name, 'Mia', 'der eigene Stand ist unberührt');
   });
+
+test('zweiter offener Tab gibt seinen Stand nicht an den Gast weiter', async t => {
+  const { page, saved } = await openApp(t);
+  await page.click('#go-mehr');
+  await page.fill('#kid-name', 'Mia');
+  await page.click('#kid-form button');
+  await saved(s => s.kids.length);
+  await page.fill('#guest-name', 'luka');
+  await page.fill('#guest-pw', 'gast-passwort');
+  await page.click('#guest-go');
+  await message(page, '#guest-msg', 'Angelegt');
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  await other.getByText('Angemeldet als ana').waitFor();
+  await page.click('#logout');
+  await signIn(page, 'luka', 'gast-passwort');
+  await page.getByText('Angemeldet als luka').waitFor();
+  await other.click('#goal-60'); // speichert, obwohl inzwischen der Gast angemeldet ist
+  await other.getByText('Angemeldet als luka').waitFor();
+  const guest = await other.evaluate(async () => ({
+    server: await (await fetch('/api/progress')).json(),
+    local: localStorage.getItem('hr-progress-v1')
+  }));
+  assert.ok(!JSON.stringify(guest).includes('Mia'));
+  assert.equal(guest.server.state?.opts.goal ?? 30, 30);
+  assert.equal((await saved(s => s.kids.length)).kids[0].name, 'Mia');
+});

@@ -12,7 +12,7 @@ async function openApp(t, { init } = {}) {
     process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' }
   );
   t.after(() => browser.close());
-  const page = await browser.newPage({ viewport: { width: 390, height: 800 } });
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 800 } })).newPage();
   page.setDefaultTimeout(10e3);
   if (init) await page.addInitScript(init);
   const errors = [];

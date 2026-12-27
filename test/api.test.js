@@ -188,6 +188,30 @@ test('Gäste dürfen weder Passwörter noch Gastzugänge ändern', async t => {
   assert.deepEqual((await admin.call('GET', '/api/guests')).body, { guests: ['luka'] });
 });
 
+test('Anmeldung mit dem alten Passwort während des Zurücksetzens bleibt nicht gültig', async t => {
+  const { url, pw } = await setup(t);
+  const { call } = await client(url, 'ana', pw);
+  await call('POST', '/api/guests', { name: 'luka', password: 'passwort-0' });
+  for (let i = 0; i < 5; i++) {
+    const [r, reset] = await Promise.all([
+      login(url, 'luka', 'passwort-' + i),
+      call('PUT', '/api/guests', { name: 'luka', password: 'passwort-' + (i + 1) })
+    ]);
+    assert.equal(reset.status, 200);
+    const cookie = r.headers.get('set-cookie')?.split(';')[0] || '';
+    assert.equal((await fetch(url + '/api/progress', { headers: { cookie } })).status, 401);
+  }
+});
+
+test('Stand aus einem Tab eines anderen Kontos wird abgelehnt', async t => {
+  const { url, pw } = await setup(t);
+  const { call } = await client(url, 'ana', pw);
+  const put = user => call('PUT', '/api/progress', { user, base: 0, state: state() });
+  assert.equal((await put('luka')).status, 412);
+  assert.equal((await call('GET', '/api/progress')).body.state, null);
+  assert.equal((await put('ana')).status, 200);
+});
+
 test('die tägliche Sicherung lässt sich öffnen und enthält den Lernstand', async t => {
   const { url, pw, data, server } = await setup(t);
   const { call } = await client(url, 'ana', pw);
