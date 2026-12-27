@@ -3,7 +3,7 @@
 // Hier in den Listen steht es noch nicht, das ergänzt der Code ganz unten.
 //
 // words: Englisch → [Deutsch, Bild]. Bild wie in kids-course.js, Zahlen erscheinen als Ziffer.
-//   [Name, Farbe] ist ein Kleidungsstück aus kids-art.js.
+//   [Name, Farbe] ist ein Kleidungsstück aus kids-art.js. Ein dritter Eintrag nennt, was beim Schreiben auch gilt.
 // wear: Kleidungsstück → Artikel davor. Mit den Farben ergibt das „a red skirt“ oder „red boots“.
 {
   const words = {
@@ -25,7 +25,7 @@
     dress: ['Kleid', ['dress', '#8a4fc7']],
     'T-shirt': ['kurzärmliges Shirt', ['T-shirt', '#59b7e8']],
     boots: ['Stiefel', ['boots', '#8a5a33']],
-    pyjama: ['Schlafanzug', ['pyjama', '#8fc4ee']],
+    pyjama: ['Schlafanzug', ['pyjama', '#8fc4ee'], ['pyjamas']],
     'long-sleeved T-shirt': ['langärmliges Shirt', ['long-sleeved T-shirt', '#ff8a1f']],
     raincoat: ['Regenmantel', ['raincoat', '#ffd21f']],
     tights: ['Strumpfhose', ['tights', '#c06fae']],

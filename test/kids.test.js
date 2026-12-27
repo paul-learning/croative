@@ -62,7 +62,10 @@ test('Schreiben: Groß und klein, Artikel und Bindestrich sind egal, Tippfehler 
   for (const x of ['long-sleeved T-shirt', 'Long sleeved t-shirt '])
     assert.ok(written('en:long-sleeved T-shirt', x), x);
   for (const x of ['a guitar', 'guitar', ' Guitar']) assert.ok(written('en:a guitar', x), x);
-  for (const x of ['gitar', 'a', '', 'guitars']) assert.ok(!written('en:a guitar', x), x);
+  for (const x of ['gitar', 'a', '', 'guitars', 'an guitar']) assert.ok(!written('en:a guitar', x), x);
+  assert.ok(written('en:pyjama', 'pyjamas') && written('en:skirt', 'a skirt') && written("en:don't", 'dont'));
+  assert.ok(!written('en:trousers', 'a trousers'));
+  assert.equal(hint('en:T-shirt', 'tsh').join(''), 'T-sh___');
   assert.equal(hint('en:yellow', 'yelow').join(''), 'yel___');
   assert.equal(hint('en:ice cream', 'x').join(''), '___ _____');
 });

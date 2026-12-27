@@ -30,7 +30,7 @@ const createKidsGames = KIDS => {
     );
   // lj, nj und dž sind im Kroatischen je ein Buchstabe
   const english = t => t.startsWith('en:');
-  const plain = t => (english(t) ? t.slice(3) : t);
+  const plain = t => (english(t) ? t.slice(3).trim() : t);
   const letters = w => (english(w) ? [...plain(w).replace(/^an? /, '')] : w.match(/lj|nj|dž|./gu));
   const words = s => plain(s).split(' ');
   // Zu kurz oder mit Leerzeichen und Bindestrich eignet sich ein Wort nicht zum Buchstabieren
@@ -184,21 +184,33 @@ const createKidsGames = KIDS => {
       return pick(all, n).map((place, i) => ({ t: 'truth', place, says: right[i] ? place : others(all, place, 1)[0] }));
     }
   };
-  // Selbst geschrieben: Groß und klein, Bindestrich und „a“ davor sind egal
+  // Selbst geschrieben: Groß und klein, Bindestrich und Apostroph sind egal, „a“ davor darf fehlen oder dazukommen
+  const ARTICLE = /^(an?) (?=.)/;
   const bare = t =>
     plain(t)
       .toLowerCase()
+      .replace(/['’]/g, '')
       .replace(/[^\p{L}\p{N}]+/gu, ' ')
-      .trim()
-      .replace(/^(an?|the) (?=.)/, '');
-  const written = (w, typed) => bare(w) === bare(typed);
+      .trim();
+  function written(w, typed) {
+    const got = bare(typed),
+      noun = got.replace(ARTICLE, '');
+    // „an guitar“ und „a trousers“ sind falsch
+    const article = ARTICLE.exec(got)?.[1];
+    const fits = !article || (article === (/^[aeiou]/.test(noun) ? 'an' : 'a') && !/[^s]s$/.test(noun));
+    return [w, ...(KIDS.words[w]?.[2] || [])].some(
+      x => bare(x) === got || (fits && bare(x).replace(ARTICLE, '') === noun)
+    );
+  }
   // Hilfe nach einem Fehler: die Buchstaben, die vom Anfang an stimmen, und Striche für den Rest
   function hint(w, typed) {
-    const right = bare(w),
-      got = bare(typed);
-    let n = 0;
+    const short = t => bare(t).replace(ARTICLE, '').replaceAll(' ', '');
+    const right = short(w),
+      got = short(typed);
+    let n = 0,
+      i = 0;
     while (n < right.length && right[n] === got[n]) n++;
-    return [...right].map((c, i) => (i < n || c === ' ' ? c : '_'));
+    return [...plain(w).replace(/^an? (?=.)/i, '')].map(c => (/[\p{L}\p{N}]/u.test(c) && i++ >= n ? '_' : c));
   }
   const build = set => set.spiele.flatMap(([k, n]) => MAKE[k](set, n || 1).map(s => ({ ...s, k })));
 

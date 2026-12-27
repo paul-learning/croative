@@ -24,13 +24,21 @@ const createKids = app => {
   // Eigene englische Wörter aus den Einstellungen als weiteres Set. Jede Runde nimmt acht davon.
   const OWN_MIN = 4;
   const ownWords = kid => kid?.en?.w || [];
+  // Schlüssel in KIDS.words ist „en:dog “ mit Leerzeichen am Ende: So bleiben die eingebauten Wörter, wie sie sind,
+  // auch wenn dort eine andere Übersetzung steht. plain entfernt es für Anzeige und Aufnahme.
   function ownSet(kid) {
-    // Gleiche deutsche Bedeutung nur einmal, sonst gäbe es zwei richtige Antworten
+    // Je deutscher Bedeutung nur ein Wort, sonst gäbe es zwei richtige Antworten. Beim Schreiben gelten alle.
     const german = new Map();
     for (const [w, de] of shuffle(ownWords(kid))) {
-      const key = 'en:' + w;
-      if (!KIDS.words[key]?.[1]) KIDS.words[key] = [de, null];
-      german.set(KIDS.words[key][0].toLowerCase(), key);
+      const same = german.get(de.toLowerCase());
+      if (same) {
+        KIDS.words[same][2].push(w);
+        continue;
+      }
+      const known = KIDS.words['en:' + w];
+      const pic = known?.[0].toLowerCase() === de.toLowerCase() ? known[1] : null;
+      KIDS.words[`en:${w} `] = [de, pic, []];
+      german.set(de.toLowerCase(), `en:${w} `);
     }
     if (german.size < OWN_MIN) return null;
     return {
@@ -53,7 +61,8 @@ const createKids = app => {
   try {
     active = sessionStorage.getItem(KEY);
   } catch {}
-  const kid = () => list().find(k => k.id === active) || null;
+  const kidById = id => list().find(k => k.id === id) || null;
+  const kid = () => kidById(active);
   function choose(id) {
     quit();
     active = id || null;
@@ -74,7 +83,7 @@ const createKids = app => {
       // Nach LONGEST geht es auch weiter, wenn das Netz hängt.
       let timer;
       await Promise.race([
-        AUDIO[t] ? app.say(t, false, true) : device(t),
+        AUDIO[clip(t)] ? app.say(clip(t), false, true) : device(t),
         new Promise(ok => {
           free = ok;
           timer = setTimeout(ok, LONGEST);
@@ -85,7 +94,8 @@ const createKids = app => {
     }
     return true;
   }
-  // Eigene Wörter haben keine Aufnahme, die spricht die Stimme des Geräts.
+  const clip = t => (english(t) ? 'en:' + plain(t) : t);
+  // Eigene Wörter ohne Aufnahme spricht die Stimme des Geräts.
   function device(t) {
     app.hush();
     if (!english(t) || !window.speechSynthesis) return;
@@ -171,11 +181,18 @@ const createKids = app => {
   }
   // Eigene Wörter: eine Zeile je Wort, „dog = Hund“
   function ownForm(k) {
-    const el = document.querySelector(`[data-kid-own="${CSS.escape(k.id)}"]`),
-      typed = el && el.value !== el.defaultValue ? el.value : null;
+    const el = $(`[data-kid-own="${CSS.escape(k.id)}"]`);
     const saved = ownWords(k)
       .map(x => x.join(' = '))
       .join('\n');
+    let typed = null;
+    if (el && el.value !== el.defaultValue) {
+      // Kamen beim Tippen Wörter von einem anderen Gerät an, dazuschreiben. Sonst löschte das Speichern sie.
+      const before = el.defaultValue.split('\n');
+      const fresh = saved.split('\n').filter(x => x && !before.includes(x) && !el.value.split('\n').includes(x));
+      typed = [el.value.trimEnd(), ...fresh].join('\n');
+      if (!fresh.length) typed = el.value;
+    }
     // Der gespeicherte Text ist der Ausgangswert, Getipptes kommt nach dem Zeichnen wieder hinein
     if (typed !== null) queueMicrotask(() => ($(`[data-kid-own="${CSS.escape(k.id)}"]`).value = typed));
     return `<form class="k-own"><label for="own-${esc(k.id)}">Eigene Englisch-Wörter</label><p class="note">Ein Wort pro Zeile, zum Beispiel: window = Fenster. Ab ${OWN_MIN} Wörtern erscheint im Englisch-Bereich das Spiel „Eigene Wörter“.</p><textarea id="own-${esc(k.id)}" data-kid-own="${esc(k.id)}" rows="5" autocapitalize="none" spellcheck="false">\n${esc(saved)}</textarea><button class="plain">Wörter speichern</button><p role="status">${ownNote.id === k.id ? esc(ownNote.text) : ''}</p></form>`;
@@ -188,17 +205,27 @@ const createKids = app => {
     for (const line of el.value.split('\n').map(x => x.trim().replace(/\s+/g, ' '))) {
       if (!line) continue;
       const [w, de, more] = line.split(/ ?= ?/);
-      if (!w || !de || more !== undefined || line.length > 80) bad.push(line);
+      if (!w || !de || more !== undefined || line.length > 80 || !/[\p{L}\p{N}]/u.test(w)) bad.push(line);
       else list.set(w.toLowerCase(), [w, de]);
     }
     if (bad.length) {
-      ownNote = { id, text: `Noch nicht gespeichert. Bitte als „Englisch = Deutsch“ schreiben: ${bad.join(', ')}` };
-      return app.render();
+      ownNote = {
+        id,
+        text: `Noch nicht gespeichert. Bitte kurz und als „Englisch = Deutsch“ schreiben: ${bad.join(', ')}`
+      };
+      app.render();
+      ownNote = {};
+      return;
     }
     change(id, { en: { t: Date.now(), w: [...list.values()] } });
     el.value = el.defaultValue; // sonst gälte das Getippte noch als ungespeichert
-    ownNote = { id, text: list.size === 1 ? '1 Wort gespeichert.' : `${list.size} Wörter gespeichert.` };
+    const few = list.size >= OWN_MIN && !ownSet(kidById(id));
+    ownNote = {
+      id,
+      text: `${list.size === 1 ? '1 Wort' : list.size + ' Wörter'} gespeichert.${few ? ` Für das Spiel braucht es ${OWN_MIN} mit verschiedener Bedeutung.` : ''}`
+    };
     app.render();
+    ownNote = {};
   }
   const change = (id, x) => {
     const k = list().find(y => y.id === id);
@@ -401,7 +428,7 @@ const createKids = app => {
       ask: s => (s.gap ? '' : s.say),
       view: s => {
         const done = s.used.length === s.parts.length;
-        return `<div class="k-pic">${img(s.pic)}</div><p class="k-de">${esc(s.de)} ${s.gap ? '' : ear()}</p><div class="k-slots ${s.gap ? 'long' : ''} ${done ? 'ok' : ''}" lang="${code(s.say)}">${s.parts.map((p, i) => `<span>${i < s.used.length ? esc(p) : ''}</span>`).join('')}</div>${done ? next() : `<div class="k-tiles ${s.misses > 1 ? 'tipp' : ''}" lang="${code(s.say)}">${s.tiles.map((t, i) => btn('tap', i, esc(t), t === s.parts[s.used.length] ? 'a' : '', '', s.used.includes(i))).join('')}</div>`}`;
+        return `<div class="k-pic">${img(s.pic)}</div><p class="k-de">${KIDS.words[s.pic][1] || s.gap ? esc(s.de) : ''} ${s.gap ? '' : ear()}</p><div class="k-slots ${s.gap ? 'long' : ''} ${done ? 'ok' : ''}" lang="${code(s.say)}">${s.parts.map((p, i) => `<span>${i < s.used.length ? esc(p) : ''}</span>`).join('')}</div>${done ? next() : `<div class="k-tiles ${s.misses > 1 ? 'tipp' : ''}" lang="${code(s.say)}">${s.tiles.map((t, i) => btn('tap', i, esc(t), t === s.parts[s.used.length] ? 'a' : '', '', s.used.includes(i))).join('')}</div>`}`;
       },
       tap(s, x) {
         if (s.tiles[+x] !== s.parts[s.used.length]) {
@@ -428,7 +455,7 @@ const createKids = app => {
         return `<div class="k-pic">${img(s.word)}</div>${pic ? `<p class="k-ask">${esc(de)}</p>` : ''}${
           s.hit
             ? `<p class="k-text">${ear('Vorlesen')}${hr(s.word)}</p>${next()}`
-            : `${help}<form class="k-write"><input id="k-word" lang="en" aria-label="Englisches Wort" maxlength="60" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" value="${esc(s.typed || '')}"><button class="cta">Fertig</button></form>`
+            : `${help}<form class="k-write"><input id="k-word" lang="en" aria-label="Englisches Wort" maxlength="80" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" value="${esc(s.typed || '')}"><button class="cta">Fertig</button></form>`
         }`;
       },
       ask: s => (s.hit || s.misses > 1 ? s.word : ''),

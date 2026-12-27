@@ -41,7 +41,7 @@ function step({ wrong }) {
       Object.entries(KIDS.words).find(
         ([w, [de]]) =>
           w.startsWith('en:') === !!document.querySelector('.k-lang [data-x=en][aria-pressed]') &&
-          (w.replace('en:', '') === c.innerText.trim() || de === c.ariaLabel)
+          (w.replace('en:', '').trim() === c.innerText.trim() || de === c.ariaLabel)
       )?.[0];
     cards.forEach((c, i) => c.classList.contains('up') && mem.set(i, word(c)));
     const up = cards.findIndex(c => c.matches('.up:not(.done)'));
@@ -192,7 +192,7 @@ test('wechseln, neu laden, zurück zum eigenen Konto, entfernen', async t => {
 });
 
 test('eigene Englisch-Wörter eintragen, spielen und mit der Stimme des Geräts hören', async t => {
-  const { page, errors, saved } = await openApp(t, { init: hurry });
+  const { page, errors, saved, otherDevice } = await openApp(t, { init: hurry });
   await addKid(page, 'Lea', true);
   const box = page.locator('[data-kid-own]');
   const save = () => page.getByRole('button', { name: 'Wörter speichern' }).click();
@@ -221,6 +221,28 @@ test('eigene Englisch-Wörter eintragen, spielen und mit der Stimme des Geräts 
   await page.waitForFunction(() => window.heard.includes('en-GB window'));
   await page.click('.k-quit');
   assert.ok((await play(page, 'own')).has('write'));
+  await page.click('.k-end [data-kid=quit]');
+
+  // Andere Übersetzung als im eingebauten Set, und Wörter von einem zweiten Gerät während des Tippens
+  await page.selectOption('#who', '+');
+  await box.fill('orange = Apfelsine\nbike = Fahrrad\nbicycle = Fahrrad\nred = rot');
+  await save();
+  await page.getByText('braucht es 4 mit verschiedener Bedeutung').waitFor();
+  const s = await saved(x => x.kids[0].en.w[0][0] === 'orange');
+  await box.fill((await box.inputValue()) + '\nsun = Sonne');
+  s.kids[0].en = { t: Date.now(), w: [...s.kids[0].en.w, ['moon', 'Mond']] };
+  await otherDevice(s);
+  await page.evaluate(() => {
+    document.activeElement.blur();
+    dispatchEvent(new Event('online'));
+  });
+  await page.waitForFunction(() => document.querySelector('[data-kid-own]').value.includes('moon = Mond'));
+  await save();
+  await saved(x => ['sun', 'moon'].every(w => x.kids[0].en.w.some(y => y[0] === w)));
+  await page.selectOption('#who', { label: 'Lea' });
+  await page.click('[data-kid=play][data-x=own]');
+  const orange = page.locator('.k-card', { hasText: 'orange' });
+  assert.match(await orange.innerText(), /Apfelsine/);
   assert.deepEqual(errors, []);
 });
 
