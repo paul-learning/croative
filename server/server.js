@@ -46,7 +46,7 @@ function serve() {
   async function progressApi(req, res, user, sub) {
     if (sub !== '') return send(res, 404, {});
     if (req.method === 'GET')
-      return send(res, 200, { user: user.name, admin: !!user.admin, ...progress.read(user.id) });
+      return send(res, 200, { user: user.name, admin: !!user.admin, app: serveFile.APP, ...progress.read(user.id) });
     if (req.method !== 'PUT') return send(res, 404, {});
     if (!isJson(req)) return send(res, 415, {});
     const b = await readJson(req, 2e6);

@@ -64,8 +64,8 @@ test('sitzt nach zweimal ohne Fehler, üben nach einem Fehler, je Fähigkeit get
   k.en = { t: 1, w: [['mouse', 'Mäuschen']] };
   const r = summary(k, 'en', NOW);
   assert.deepEqual(r.practise, [
-    { w: 'dog', de: 'Hund', skills: ['Wörter schreiben'], bad: 3 },
-    { w: 'mouse', de: 'Mäuschen', skills: ['Wörter schreiben'], bad: 1 }
+    { w: 'dog', de: 'Hund', skills: [{ name: 'Wörter schreiben', wrong: 2, n: 2 }], wrong: 2 },
+    { w: 'mouse', de: 'Mäuschen', skills: [{ name: 'Wörter schreiben', wrong: 1, n: 1 }], wrong: 1 }
   ]);
   assert.deepEqual(r.solid, [{ w: 'cat', de: 'Katze' }], 'frog kam erst einmal vor');
   assert.deepEqual(
@@ -76,5 +76,51 @@ test('sitzt nach zweimal ohne Fehler, üben nach einem Fehler, je Fähigkeit get
       ['Von Englisch nach Deutsch', 1, 1],
       ['Wörter schreiben', 0, 3]
     ]
+  );
+});
+
+// Die Ansicht ohne Browser, Markup weggelassen
+const text = k => {
+  const { view } = createKidsReport(KIDS, { esc: String, details: 80 });
+  return view([k])
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ');
+};
+
+test('„Noch üben“ nennt öfter falsche Wörter zuerst und zählt die letzten fünf Male', () => {
+  const dog = bad => ['write', 'en:dog', bad];
+  const k = kid([
+    ...[3, 1, 0, 1, 0, 2].map((bad, i) => round(9 - i, 'e8', [dog(bad)])),
+    round(0, 'e8', [['trans', 'en:cat', 4]])
+  ]);
+  const [first, second] = summary(k, 'en', NOW).practise;
+  assert.deepEqual(first, { w: 'dog', de: 'Hund', skills: [{ name: 'Wörter schreiben', wrong: 3, n: 5 }], wrong: 3 });
+  assert.equal(second.w, 'cat');
+  const t = text(k); // öffnet von selbst die Sprache, die zuletzt gespielt wurde
+  assert.match(t, /Öfter falsch dog Hund Wörter schreiben: 3 von 5 Mal falsch Einmal falsch cat Katze/);
+});
+
+test('„Noch üben“ sagt immer, warum nichts dasteht', () => {
+  const old = kid(undefined, { done: { e8: 2 } });
+  assert.equal(summary(old, 'en', NOW).untracked, 2);
+  assert.match(text(old), /Noch üben Zu diesen Spielen gibt es noch keine Ergebnisse/);
+  assert.match(text(kid([round(0, 'g1', [], { e: 0 })])), /Noch üben Noch keine Ergebnisse/);
+  const fine = [['trans', 'en:cat', 0]];
+  assert.match(
+    text(kid([round(0, 'e8', fine)], { done: { e8: 1 } })),
+    /Noch üben Gerade kein Wort\. .* ohne Fehler\. Was/
+  );
+  assert.match(text(kid([round(0, 'e8', fine)], { done: { e8: 3 } })), /2 Spiele wurden ohne Ergebnisse gespielt/);
+  const both = kid([round(1, 'e8', [['trans', 'en:cat', 1]]), round(0, 'g1', [['read', 'pas', 0]])]);
+  assert.match(text(both), /Auf Englisch gibt es ein Wort zum Üben/);
+  assert.match(text(kid(undefined)), /noch nichts gespielt/);
+  const many = Array.from({ length: 500 }, (_, i) => round(500 - i, i < 5 ? 'g1' : 'e8', i < 420 ? [] : fine));
+  const long = kid(many, { done: { g1: 5, e8: 900 } });
+  assert.equal(summary(long, 'en', NOW).untracked, 0, 'älteste Runden fehlen nur, weil sie weggefallen sind');
+  const { view } = createKidsReport(KIDS, { esc: String });
+  assert.ok(!view([long]).includes('ohne Ergebnisse gespielt'));
+  assert.match(
+    text(kid([round(200, 'g1', []), ...many.slice(-85).map(x => ({ ...x, s: 'g2', r: [] }))])),
+    /Keine aktuellen Ergebnisse/
   );
 });

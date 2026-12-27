@@ -423,3 +423,39 @@ test('Fehler landen beim richtigen Wort: Farbe und Kleid einzeln, im Korb nur, w
     ]
   );
 });
+
+test('nach einem Update lädt eine offene App neu, aber nicht mitten im Spiel', async t => {
+  const { page } = await openApp(t, { init: hurry });
+  await addKid(page, 'Tin', false);
+  await page.selectOption('#who', { label: 'Tin' });
+  await page.click('[data-kid=play][data-x=k1]');
+  await page.evaluate(() => (window.oldPage = true));
+  await page.route('**/api/progress', async r => {
+    if (r.request().method() !== 'GET') return r.continue();
+    const res = await r.fetch();
+    await r.fulfill({ response: res, json: { ...(await res.json()), app: 'neu' } });
+  });
+  const back = async () => {
+    const seen = page.waitForResponse(r => r.url().endsWith('/api/progress') && r.request().method() === 'GET');
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await seen;
+    await page.waitForTimeout(300);
+  };
+  const old = () => page.evaluate(() => window.oldPage);
+  await back();
+  assert.ok((await old()) && (await page.locator('#kids').isVisible()));
+  await page.click('.k-quit');
+  // Eingetipptes bleibt, auch wenn das Feld nicht mehr ausgewählt ist
+  await page.selectOption('#who', '+');
+  await page.fill('#kid-name', 'Mia');
+  await page.evaluate(() => document.activeElement.blur());
+  await back();
+  assert.ok(await old());
+  await page.click('#go-mehr');
+  await page.evaluate(() => document.activeElement.blur());
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await page.waitForFunction(() => !window.oldPage && document.querySelector('#m-kinder'));
+  await page.evaluate(() => (window.oldPage = true));
+  await back();
+  assert.ok(await old(), 'nur einmal');
+});

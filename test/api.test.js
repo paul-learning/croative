@@ -100,7 +100,9 @@ test('unbrauchbare Lernstände werden abgelehnt', async t => {
     (await call('PUT', '/api/progress', { base: 0, state: state() }, { 'content-type': 'text/plain' })).status,
     415
   );
-  assert.deepEqual((await call('GET', '/api/progress')).body, { user: 'ana', admin: true, version: 0, state: null });
+  const { app, ...body } = (await call('GET', '/api/progress')).body;
+  assert.ok(app);
+  assert.deepEqual(body, { user: 'ana', admin: true, version: 0, state: null });
 });
 
 test('zweites Konto: eigener Lernstand, keine Updates', async t => {
@@ -226,4 +228,30 @@ test('die tägliche Sicherung lässt sich öffnen und enthält den Lernstand', a
   const copy = new DatabaseSync(path.join(dir, files[0]), { readOnly: true });
   t.after(() => copy.close());
   assert.equal(JSON.parse(copy.prepare('SELECT state FROM progress').get().state).coins, 42);
+});
+
+test('Spielrunden der Kinder bleiben, wenn ein Gerät mit älterer App-Version speichert', async t => {
+  const data = tempDir(t);
+  const pw = createUser(data, 'ana');
+  const { url } = await startServer(t, { data });
+  const { call, cookie } = await client(url, 'ana', pw);
+  const kid = (id, x) => ({ id, name: id, liest: true, t: 1, done: {}, ...x });
+  const log = [{ t: 5, s: 'k1', d: 60, e: 1, r: [] }];
+  const put = async (base, kids) =>
+    assert.equal((await call('PUT', '/api/progress', { base, state: state({ kids }) })).status, 200);
+  await put(0, [kid('a', { log }), kid('b', { log })]);
+  await put(1, [kid('a', { done: { k1: 1 } }), kid('b', { weg: true, name: '' }), kid('c')]);
+  const { body } = await call('GET', '/api/progress');
+  assert.deepEqual(
+    body.state.kids.map(k => [k.id, k.log]),
+    [
+      ['a', log],
+      ['b', undefined],
+      ['c', undefined]
+    ]
+  );
+  assert.deepEqual(body.state.kids[0].done, { k1: 1 });
+  assert.match(body.app, /^[0-9a-f]{12}$/);
+  const page = await (await fetch(url + '/', { headers: { cookie } })).text();
+  assert.ok(page.includes(`<meta name="app" content="${body.app}">`), 'dieselbe Kennung steht in der Seite');
 });
