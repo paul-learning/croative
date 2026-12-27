@@ -4,13 +4,14 @@ const assert = require('node:assert');
 const kurs = require('../tools/kurs.js');
 
 const { KIDS, KidsArt, createKidsGames } = kurs(
-  ['kids-course.js', 'kids-games.js', 'kids-art.js'],
+  ['kids-course.js', 'kids-english.js', 'kids-games.js', 'kids-art.js'],
   ['KIDS', 'KidsArt', 'createKidsGames']
 );
-const { build, spoken, letters } = createKidsGames(KIDS);
+const { build, spoken, letters, written, hint } = createKidsGames(KIDS);
 
-test('fünf Sets mit und fünf ohne Lesen, jede Anleitung ist da', () => {
-  for (const liest of [true, false]) assert.equal(KIDS.sets.filter(s => s.liest === liest).length, 5);
+test('je fünf kroatische Sets mit und ohne Lesen, neun englische, jede Anleitung ist da', () => {
+  const count = (liest, lang) => KIDS.sets.filter(s => s.liest === liest && s.lang === lang).length;
+  assert.deepEqual([count(true), count(false), count(true, 'en'), count(false, 'en')], [5, 5, 9, 0]);
   for (const s of KIDS.sets) for (const [k] of s.spiele) assert.ok(KIDS.help[k][s.liest ? 1 : 0], `${s.id} ${k}`);
 });
 
@@ -24,6 +25,13 @@ test('jede Aufgabe hat genau eine Lösung', () => {
           assert.equal(s.opts.filter(w => w === s.a).length, 1, info);
         }
         if (s.k === 'odd') assert.ok(!s.opts.includes('torba') && !set.bag.includes(s.a), info);
+        if (s.t === 'pick' && s.show !== 'pic')
+          assert.equal(new Set(s.opts.map(w => KIDS.words[w][0])).size, s.opts.length, info);
+        if (s.t === 'look') {
+          assert.equal(new Set(s.opts.map(String)).size, 4, info);
+          assert.equal(KIDS.english.phrase(...s.opts[s.a]), s.say, info);
+        }
+        if (s.t === 'write') assert.ok(KIDS.words[s.word] && written(s.word, s.word), info);
         if (s.t === 'monster') assert.equal(new Set(s.opts.map(o => JSON.stringify(o))).size, 3, info);
         if (s.t === 'basket') assert.ok(s.want.every(w => s.items.includes(w)) && s.items.length === 6, info);
         if (s.t === 'doors') assert.ok(s.w.length === 4 && s.ask.every(w => s.w.includes(w)), info);
@@ -43,5 +51,21 @@ test('lj, nj und dž sind ein Buchstabe', () => {
 });
 
 test('jeder gesprochene Text ist nur einmal und mit Sprache aufgeführt', () => {
-  for (const [t, lang] of spoken()) assert.ok(t && ['hr', 'de'].includes(lang), t);
+  for (const [t, lang] of spoken()) assert.ok(t && ['hr', 'de', 'en'].includes(lang), t);
+});
+
+test('Kleidungsstücke gibt es als Bild', () => {
+  for (const [, pic] of Object.values(KIDS.words)) if (Array.isArray(pic)) assert.ok(KidsArt.WEAR[pic[0]], pic[0]);
+});
+
+test('Schreiben: Groß und klein, Artikel und Bindestrich sind egal, Tippfehler nicht', () => {
+  for (const x of ['long-sleeved T-shirt', 'Long sleeved t-shirt '])
+    assert.ok(written('en:long-sleeved T-shirt', x), x);
+  for (const x of ['a guitar', 'guitar', ' Guitar']) assert.ok(written('en:a guitar', x), x);
+  for (const x of ['gitar', 'a', '', 'guitars', 'an guitar']) assert.ok(!written('en:a guitar', x), x);
+  assert.ok(written('en:pyjama', 'pyjamas') && written('en:skirt', 'a skirt') && written("en:don't", 'dont'));
+  assert.ok(!written('en:trousers', 'a trousers'));
+  assert.equal(hint('en:T-shirt', 'tsh').join(''), 'T-sh___');
+  assert.equal(hint('en:yellow', 'yelow').join(''), 'yel___');
+  assert.equal(hint('en:ice cream', 'x').join(''), '___ _____');
 });

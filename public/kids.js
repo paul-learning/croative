@@ -4,7 +4,7 @@
 // app: { esc, ic, dog, say, hush, beep, state, save, render, go, ownName } aus app.js
 const createKids = app => {
   const { esc, ic, dog } = app;
-  const { build } = createKidsGames(KIDS);
+  const { build, plain, english, shuffle, written, hint } = createKidsGames(KIDS);
   const $ = s => document.querySelector(s);
   const LONGEST = 8000; // so lange darf eine Aufnahme samt Laden dauern
   const KEY = 'hr-kind'; // nur für diese Sitzung: Ein neuer Start beginnt immer beim eigenen Konto
@@ -12,6 +12,46 @@ const createKids = app => {
 
   const list = () => (app.state().kids || []).filter(k => !k.weg);
   const sets = kid => KIDS.sets.filter(s => s.liest === !!kid.liest);
+  // Wer liest, wählt zwischen Kroatisch und Englisch. Die Wahl merkt sich das Gerät je Kind.
+  const LANG = 'hr-kind-sprache-';
+  function lang(kid) {
+    try {
+      return kid.liest && localStorage.getItem(LANG + kid.id) === 'en' ? 'en' : 'hr';
+    } catch {
+      return 'hr';
+    }
+  }
+  // Eigene englische Wörter aus den Einstellungen als weiteres Set. Jede Runde nimmt acht davon.
+  const OWN_MIN = 4;
+  const ownWords = kid => kid?.en?.w || [];
+  // Schlüssel in KIDS.words ist „en:dog “ mit Leerzeichen am Ende: So bleiben die eingebauten Wörter, wie sie sind,
+  // auch wenn dort eine andere Übersetzung steht. plain entfernt es für Anzeige und Aufnahme.
+  function ownSet(kid) {
+    // Je deutscher Bedeutung nur ein Wort, sonst gäbe es zwei richtige Antworten. Beim Schreiben gelten alle.
+    const german = new Map();
+    for (const [w, de] of shuffle(ownWords(kid))) {
+      const same = german.get(de.toLowerCase());
+      if (same) {
+        KIDS.words[same][2].push(w);
+        continue;
+      }
+      const known = KIDS.words['en:' + w];
+      const pic = known?.[0].toLowerCase() === de.toLowerCase() ? known[1] : null;
+      KIDS.words[`en:${w} `] = [de, pic, []];
+      german.set(de.toLowerCase(), `en:${w} `);
+    }
+    if (german.size < OWN_MIN) return null;
+    return {
+      id: 'own',
+      liest: true,
+      lang: 'en',
+      title: 'Eigene Wörter',
+      hr: 'My words',
+      icon: ['📝', '💬'],
+      w: [...german.values()].slice(0, 8),
+      spiele: [['cards'], ['memo'], ['trans', 2], ['back', 3], ['spell', 2], ['write', 4]]
+    };
+  }
   let active = null, // id des Kindes, null ist das eigene Konto
     g = null, // laufende Runde: { set, steps, i, s: Aufgabe samt Spielstand }
     talk = 0,
@@ -21,7 +61,8 @@ const createKids = app => {
   try {
     active = sessionStorage.getItem(KEY);
   } catch {}
-  const kid = () => list().find(k => k.id === active) || null;
+  const kidById = id => list().find(k => k.id === id) || null;
+  const kid = () => kidById(active);
   function choose(id) {
     quit();
     active = id || null;
@@ -36,12 +77,13 @@ const createKids = app => {
   async function speak(...texts) {
     const id = ++talk;
     free();
+    window.speechSynthesis?.cancel();
     for (const t of texts.filter(Boolean)) {
       // Wird eine Aufnahme von der nächsten verdrängt, meldet der Spieler nie ihr Ende. free beendet dann das Warten.
       // Nach LONGEST geht es auch weiter, wenn das Netz hängt.
       let timer;
       await Promise.race([
-        app.say(t, false, true),
+        AUDIO[clip(t)] ? app.say(clip(t), false, true) : device(t),
         new Promise(ok => {
           free = ok;
           timer = setTimeout(ok, LONGEST);
@@ -52,9 +94,23 @@ const createKids = app => {
     }
     return true;
   }
+  const clip = t => (english(t) ? 'en:' + plain(t) : t);
+  // Eigene Wörter ohne Aufnahme spricht die Stimme des Geräts.
+  function device(t) {
+    app.hush();
+    if (!english(t) || !window.speechSynthesis) return;
+    return new Promise(ok => {
+      const u = new SpeechSynthesisUtterance(plain(t));
+      u.lang = 'en-GB';
+      u.rate = 0.85;
+      u.onend = u.onerror = ok;
+      speechSynthesis.speak(u);
+    });
+  }
   const silence = () => {
     talk++;
     free();
+    window.speechSynthesis?.cancel();
     app.hush();
   };
   // Nur ausführen, wenn noch dieselbe Aufgabe läuft
@@ -62,13 +118,17 @@ const createKids = app => {
 
   // ---------- Bilder ----------
   function img(w) {
-    const p = KIDS.words[w][1];
+    const [de, p] = KIDS.words[w];
+    if (!p) return `<span class="k-word">${esc(de)}</span>`;
+    if (Array.isArray(p)) return KidsArt.wear(...p);
+    if (typeof p === 'number' && english(w)) return `<span class="k-dig">${p}</span>`;
     if (typeof p === 'number') return `<span class="k-n n${p}">${'<i>🍎</i>'.repeat(p)}</span>`;
     if (p[0] === '#') return `<span class="k-blob" style="--c:${p}"></span>`;
     if (p[0] === '@') return KidsArt.thing(p.slice(1));
     return `<span class="k-e">${p}</span>`;
   }
-  const hr = t => `<b lang="hr">${esc(t)}</b>`;
+  const code = t => (english(t) ? 'en' : 'hr');
+  const hr = t => `<b lang="${code(t)}">${esc(plain(t))}</b>`;
   // Taste mit Aktion a und Wert x. label ist nur für Vorlesehilfen und steht nicht auf dem Bildschirm.
   const btn = (a, x, body, c = '', label = '', off = false) =>
     `<button data-kid="${a}" data-x="${esc(x)}" class="${c}" ${label ? `aria-label="${esc(label)}"` : ''} ${off ? 'disabled' : ''}>${body}</button>`;
@@ -81,15 +141,22 @@ const createKids = app => {
     return `<label class="who"><span class="sr">Wer übt?</span><select id="who"><option value="">${esc(app.ownName())}</option>${all.map(k => `<option value="${esc(k.id)}" ${k.id === active ? 'selected' : ''}>${esc(k.name)}</option>`).join('')}<option value="+">${all.length ? 'Kinder verwalten' : 'Kind hinzufügen'}</option></select></label>`;
   }
   function home() {
-    const k = kid();
-    return `<header>${picker()}</header><main class="k-home"><div class="in"><div class="k-hello"><button data-kid="hello" data-x="" aria-label="Pjega sagt Hallo">${dog('yay')}</button><h1>Bok, ${esc(k.name)}!</h1></div><div class="k-isles">${sets(
-      k
-    )
+    const k = kid(),
+      en = lang(k) === 'en',
+      own = en && ownSet(k);
+    const all = [...sets(k).filter(s => (s.lang === 'en') === en), ...(own ? [own] : [])];
+    const tabs = k.liest
+      ? `<div class="k-lang" role="group" aria-label="Sprache">${btn('lang', 'hr', 'Kroatisch')}${btn('lang', 'en', 'Englisch')}</div>`.replace(
+          `data-x="${lang(k)}"`,
+          '$& aria-pressed="true"'
+        )
+      : '';
+    return `<header>${picker()}</header><main class="k-home"><div class="in"><div class="k-hello"><button data-kid="hello" data-x="" aria-label="Pjega sagt Hallo">${dog('yay')}</button><h1>${en ? 'Hello' : 'Bok'}, ${esc(k.name)}!</h1></div>${tabs}<div class="k-isles">${all
       .map(s =>
         btn(
           'play',
           s.id,
-          `<span class="k-icon">${s.icon.map(e => `<i>${e}</i>`).join('')}</span>${s.liest ? `<b>${esc(s.title)}</b><small lang="hr">${esc(s.hr)}</small>` : ''}${k.done?.[s.id] ? `<span class="k-paw">${KidsArt.paw}</span>` : ''}`,
+          `<span class="k-icon">${s.icon.map(e => `<i>${e}</i>`).join('')}</span>${s.liest ? `<b>${esc(s.title)}</b><small lang="${s.lang || 'hr'}">${esc(s.hr)}</small>` : ''}${k.done?.[s.id] ? `<span class="k-paw">${KidsArt.paw}</span>` : ''}`,
           '',
           s.liest ? '' : s.title
         )
@@ -106,11 +173,59 @@ const createKids = app => {
       .map(k => {
         const own = sets(k),
           n = own.filter(s => k.done?.[s.id]).length;
-        return `<div class="k-row"><b>${esc(k.name)}</b><small>${n} von ${own.length} Spielen ausprobiert</small><label class="sw">Kann schon lesen<input type="checkbox" data-kid-reads="${esc(k.id)}" ${k.liest ? 'checked' : ''}></label>${btn('remove', k.id, armed === k.id ? 'Wirklich entfernen? Noch einmal tippen' : 'Entfernen', 'plain')}</div>`;
+        return `<div class="k-row"><b>${esc(k.name)}</b><small>${n} von ${own.length} Spielen ausprobiert</small><label class="sw">Kann schon lesen<input type="checkbox" data-kid-reads="${esc(k.id)}" ${k.liest ? 'checked' : ''}></label>${k.liest ? ownForm(k) : ''}${btn('remove', k.id, armed === k.id ? 'Wirklich entfernen? Noch einmal tippen' : 'Entfernen', 'plain')}</div>`;
       })
       .join(
         ''
       )}<form id="kid-form"><label for="kid-name">Name des Kindes</label><input id="kid-name" maxlength="20" autocomplete="off" value="${esc(typed)}"><label class="sw">Kann schon lesen<input type="checkbox" id="kid-reads" ${checked ? 'checked' : ''}></label><button class="plain">Kind hinzufügen</button><p id="kid-note" role="status">${esc(note)}</p></form>`;
+  }
+  // Eigene Wörter: eine Zeile je Wort, „dog = Hund“
+  function ownForm(k) {
+    const el = $(`[data-kid-own="${CSS.escape(k.id)}"]`);
+    const saved = ownWords(k)
+      .map(x => x.join(' = '))
+      .join('\n');
+    let typed = null;
+    if (el && el.value !== el.defaultValue) {
+      // Kamen beim Tippen Wörter von einem anderen Gerät an, dazuschreiben. Sonst löschte das Speichern sie.
+      const before = el.defaultValue.split('\n');
+      const fresh = saved.split('\n').filter(x => x && !before.includes(x) && !el.value.split('\n').includes(x));
+      typed = [el.value.trimEnd(), ...fresh].join('\n');
+      if (!fresh.length) typed = el.value;
+    }
+    // Der gespeicherte Text ist der Ausgangswert, Getipptes kommt nach dem Zeichnen wieder hinein
+    if (typed !== null) queueMicrotask(() => ($(`[data-kid-own="${CSS.escape(k.id)}"]`).value = typed));
+    return `<form class="k-own"><label for="own-${esc(k.id)}">Eigene Englisch-Wörter</label><p class="note">Ein Wort pro Zeile, zum Beispiel: window = Fenster. Ab ${OWN_MIN} Wörtern erscheint im Englisch-Bereich das Spiel „Eigene Wörter“.</p><textarea id="own-${esc(k.id)}" data-kid-own="${esc(k.id)}" rows="5" autocapitalize="none" spellcheck="false">\n${esc(saved)}</textarea><button class="plain">Wörter speichern</button><p role="status">${ownNote.id === k.id ? esc(ownNote.text) : ''}</p></form>`;
+  }
+  let ownNote = {};
+  function saveOwn(el) {
+    const id = el.dataset.kidOwn,
+      list = new Map(),
+      bad = [];
+    for (const line of el.value.split('\n').map(x => x.trim().replace(/\s+/g, ' '))) {
+      if (!line) continue;
+      const [w, de, more] = line.split(/ ?= ?/);
+      if (!w || !de || more !== undefined || line.length > 80 || !/[\p{L}\p{N}]/u.test(w)) bad.push(line);
+      else list.set(w.toLowerCase(), [w, de]);
+    }
+    if (bad.length) {
+      ownNote = {
+        id,
+        text: `Noch nicht gespeichert. Bitte kurz und als „Englisch = Deutsch“ schreiben: ${bad.join(', ')}`
+      };
+      app.render();
+      ownNote = {};
+      return;
+    }
+    change(id, { en: { t: Date.now(), w: [...list.values()] } });
+    el.value = el.defaultValue; // sonst gälte das Getippte noch als ungespeichert
+    const few = list.size >= OWN_MIN && !ownSet(kidById(id));
+    ownNote = {
+      id,
+      text: `${list.size === 1 ? '1 Wort' : list.size + ' Wörter'} gespeichert.${few ? ` Für das Spiel braucht es ${OWN_MIN} mit verschiedener Bedeutung.` : ''}`
+    };
+    app.render();
+    ownNote = {};
   }
   const change = (id, x) => {
     const k = list().find(y => y.id === id);
@@ -152,11 +267,17 @@ const createKids = app => {
       if (!GAMES[s.t].own?.(s)) later(s, wait, forward);
     });
   }
+  // Antwortkarte bei pick
+  function face(s, w) {
+    if (s.show === 'pic') return img(w);
+    const pic = s.hit && !s.pic && KIDS.words[w][1] ? img(w) : '';
+    return pic + (s.show === 'de' ? `<b>${esc(KIDS.words[w][0])}</b>` : hr(w));
+  }
   const GAMES = {
     cards: {
       init: s => ({ seen: [], w: s.w }),
       view: s =>
-        `<div class="k-grid ${reads() && s.w.length > 6 ? 'three' : ''}">${s.w.map(w => btn('tap', w, img(w) + (reads() ? hr(w) + `<small>${esc(KIDS.words[w][0])}</small>` : ''), `k-card ${s.seen.includes(w) ? 'seen' : ''}`, KIDS.words[w][0])).join('')}</div>${next(s.seen.length === s.w.length)}`,
+        `<div class="k-grid ${reads() && s.w.length > 6 ? 'three' : ''}">${s.w.map(w => btn('tap', w, img(w) + (reads() ? hr(w) + (KIDS.words[w][1] ? `<small>${esc(KIDS.words[w][0])}</small>` : '') : ''), `k-card ${s.seen.includes(w) ? 'seen' : ''}`, KIDS.words[w][0])).join('')}</div>${next(s.seen.length === s.w.length)}`,
       tap(s, w) {
         if (!s.seen.includes(w)) s.seen.push(w);
         draw();
@@ -166,8 +287,8 @@ const createKids = app => {
     pick: {
       ask: s => s.say,
       own: s => !!s.text && !!s.de,
-      view: s => `${s.text ? `<p class="k-text">${s.say ? ear('Vorlesen') : ''}${hr(s.text)}</p>` : s.say ? ear() : ''}${s.hit && s.de ? `<p class="k-de">${esc(s.de)}</p>` : ''}
-        <div class="k-grid ${s.show === 'word' ? 'texts' : ''} ${s.misses > 1 && !s.hit ? 'tipp' : ''}">${s.opts.map(w => opt(s, w, s.show === 'word' ? (s.hit ? img(w) : '') + hr(w) : img(w), s.show === 'word' ? '' : KIDS.words[w][0]).replace('k-card', w === s.a ? 'k-card a' : 'k-card')).join('')}</div>${next(!!s.hit && GAMES.pick.own(s))}`,
+      view: s => `${s.pic ? `<div class="k-pic">${img(s.pic)}</div>${KIDS.words[s.pic][1] ? `<p class="k-ask">${esc(KIDS.words[s.pic][0])}</p>` : ''}` : ''}${s.text ? `<p class="k-text">${s.say ? ear('Vorlesen') : ''}${hr(s.text)}</p>` : s.say ? ear() : ''}${s.hit && s.de ? `<p class="k-de">${esc(s.de)}</p>` : ''}
+        <div class="k-grid ${s.show !== 'pic' ? 'texts' : ''} ${s.misses > 1 && !s.hit ? 'tipp' : ''}">${s.opts.map(w => opt(s, w, face(s, w), s.show === 'pic' ? KIDS.words[w][0] : '').replace('k-card', w === s.a ? 'k-card a' : 'k-card')).join('')}</div>${next(!!s.hit && GAMES.pick.own(s))}`,
       tap(s, w) {
         if (w === s.a) return hit(w, w);
         miss(w);
@@ -307,7 +428,7 @@ const createKids = app => {
       ask: s => (s.gap ? '' : s.say),
       view: s => {
         const done = s.used.length === s.parts.length;
-        return `<div class="k-pic">${img(s.pic)}</div><p class="k-de">${esc(s.de)} ${s.gap ? '' : ear()}</p><div class="k-slots ${s.gap ? 'long' : ''} ${done ? 'ok' : ''}" lang="hr">${s.parts.map((p, i) => `<span>${i < s.used.length ? esc(p) : ''}</span>`).join('')}</div>${done ? next() : `<div class="k-tiles ${s.misses > 1 ? 'tipp' : ''}" lang="hr">${s.tiles.map((t, i) => btn('tap', i, esc(t), t === s.parts[s.used.length] ? 'a' : '', '', s.used.includes(i))).join('')}</div>`}`;
+        return `<div class="k-pic">${img(s.pic)}</div><p class="k-de">${KIDS.words[s.pic][1] || s.gap ? esc(s.de) : ''} ${s.gap ? '' : ear()}</p><div class="k-slots ${s.gap ? 'long' : ''} ${done ? 'ok' : ''}" lang="${code(s.say)}">${s.parts.map((p, i) => `<span>${i < s.used.length ? esc(p) : ''}</span>`).join('')}</div>${done ? next() : `<div class="k-tiles ${s.misses > 1 ? 'tipp' : ''}" lang="${code(s.say)}">${s.tiles.map((t, i) => btn('tap', i, esc(t), t === s.parts[s.used.length] ? 'a' : '', '', s.used.includes(i))).join('')}</div>`}`;
       },
       tap(s, x) {
         if (s.tiles[+x] !== s.parts[s.used.length]) {
@@ -319,6 +440,64 @@ const createKids = app => {
         s.misses = 0;
         if (s.used.length === s.parts.length) hit('fertig', s.say);
         else draw();
+      }
+    },
+    write: {
+      own: () => true,
+      view: s => {
+        const [de, pic] = KIDS.words[s.word];
+        const help =
+          s.misses > 1
+            ? `<p class="k-text">${ear('Vorlesen')}${hr(s.word)}</p><p class="k-de">Schreib es ab.</p>`
+            : s.misses
+              ? `<p class="k-hint" lang="en" aria-label="Hilfe">${s.hint.map(c => `<span>${esc(c)}</span>`).join('')}</p>`
+              : '';
+        return `<div class="k-pic">${img(s.word)}</div>${pic ? `<p class="k-ask">${esc(de)}</p>` : ''}${
+          s.hit
+            ? `<p class="k-text">${ear('Vorlesen')}${hr(s.word)}</p>${next()}`
+            : `${help}<form class="k-write"><input id="k-word" lang="en" aria-label="Englisches Wort" maxlength="80" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" value="${esc(s.typed || '')}"><button class="cta">Fertig</button></form>`
+        }`;
+      },
+      ask: s => (s.hit || s.misses > 1 ? s.word : ''),
+      type(s, typed) {
+        if (s.hit || !typed.trim()) return;
+        if (written(s.word, typed)) return hit('fertig', s.word);
+        s.misses = (s.misses || 0) + 1;
+        s.hint = hint(s.word, typed);
+        // Beim ersten Mal verbessern, danach steht das Wort da und wird frisch abgeschrieben
+        s.typed = s.misses > 1 ? '' : typed;
+        if (s.misses === 2) {
+          speak(s.word);
+          // Am Ende der Runde kommt es noch einmal
+          if (!s.again) g.steps.push({ t: 'write', word: s.word, k: 'write', again: true });
+        }
+        draw();
+        $('#k-word').focus();
+      }
+    },
+    look: {
+      ask: s => (s.listen || s.hit ? s.say : ''),
+      view: s =>
+        `${s.listen ? ear() : ''}${s.listen && !s.hit ? '' : `<p class="k-text">${hr(s.say)}</p>`}<div class="k-grid ${s.misses > 1 && !s.hit ? 'tipp' : ''}">${s.opts.map(([c, w], i) => opt(s, String(i), coloured(c, w), `${KIDS.words[w][0]}, ${KIDS.words[c][0]}`).replace('k-card', i === s.a ? 'k-card a' : 'k-card')).join('')}</div>`,
+      tap: (s, x) => (+x === s.a ? hit(x, s.say) : miss(x))
+    },
+    wardrobe: {
+      own: () => true,
+      ask: s => KIDS.english.phrase(s.m.c, s.m.w),
+      view: s =>
+        `<div class="k-studio">${coloured(s.m.c, s.m.w)}<p class="k-text">${hr(KIDS.english.phrase(s.m.c, s.m.w))}</p></div>${[
+          ['c', s.colours],
+          ['w', Object.keys(KIDS.english.wear)]
+        ]
+          .map(
+            ([k, all]) =>
+              `<div class="k-chips three">${all.map(x => btn('tap', k + x, hr(x), s.m[k] === x ? 'on' : '')).join('')}</div>`
+          )
+          .join('')}${next()}`,
+      tap(s, x) {
+        s.m = { ...s.m, [x[0]]: x.slice(1) };
+        draw();
+        speak(GAMES.wardrobe.ask(s));
       }
     },
     monster: {
@@ -394,12 +573,13 @@ const createKids = app => {
       tap: (s, x) => ((x === 'ja') === (s.place === s.says) ? hit(x, KIDS.places[s.place][0]) : miss(x))
     }
   };
+  const coloured = (c, w) => KidsArt.wear(plain(w), KIDS.words[c][1]);
   const monster = m =>
     KidsArt.monster(Object.fromEntries(Object.entries(m).map(([k, i]) => [k, KIDS.monster[k][i][2]])));
 
   // ---------- Ablauf ----------
   function start(id) {
-    const set = KIDS.sets.find(s => s.id === id);
+    const set = id === 'own' ? ownSet(kid()) : KIDS.sets.find(s => s.id === id);
     if (!set) return;
     g = { set, steps: build(set), i: -1, s: null };
     forward();
@@ -412,6 +592,7 @@ const createKids = app => {
     g.s = { ...s, ...GAMES[s.t].init?.(s) };
     draw();
     stage.querySelector('main').scrollTop = 0;
+    $('#k-word')?.focus({ preventScroll: true });
     prompt(g.steps[g.i - 1]?.k !== s.k);
   }
   // Anleitung nur beim ersten Mal hintereinander, danach reicht die Frage
@@ -432,7 +613,8 @@ const createKids = app => {
     const s = (g.s = { t: 'end' });
     draw();
     app.beep(true);
-    later(s, 400, () => speak(KIDS.praise[(Math.random() * KIDS.praise.length) | 0]));
+    const praise = g.set.lang === 'en' ? KIDS.english.praise : KIDS.praise;
+    later(s, 400, () => speak(praise[(Math.random() * praise.length) | 0]));
   }
   function quit() {
     if (!g) return;
@@ -447,11 +629,11 @@ const createKids = app => {
     if (!g) return void (stage.innerHTML = '');
     const s = g.s;
     if (s.t === 'end') {
-      stage.innerHTML = `<main class="k-end"><div class="conf" aria-hidden="true">${Array.from({ length: 24 }, (_, i) => `<i style="left:${i * 4.2}%;--d:${((i * 7) % 10) / 10}s;--c:${['#ffd21f', '#d7263d', '#fff', '#8fd0dc'][i % 4]}"></i>`).join('')}</div><div class="in">${dog('yay')}${reads() ? '<h1>Bravo!</h1><p>Das hast du gut gemacht.</p>' : ''}<div class="k-two"><button class="cta alt" data-kid="play" data-x="${g.set.id}" aria-label="Noch einmal spielen">${ic.loop}${reads() ? 'Noch einmal' : ''}</button><button class="cta" data-kid="quit" aria-label="Zur Auswahl">${reads() ? 'Fertig' : ic.ok}</button></div></div></main>`;
+      stage.innerHTML = `<main class="k-end"><div class="conf" aria-hidden="true">${Array.from({ length: 24 }, (_, i) => `<i style="left:${i * 4.2}%;--d:${((i * 7) % 10) / 10}s;--c:${['#ffd21f', '#d7263d', '#fff', '#8fd0dc'][i % 4]}"></i>`).join('')}</div><div class="in">${dog('yay')}${reads() ? `<h1>${g.set.lang === 'en' ? 'Well done!' : 'Bravo!'}</h1><p>Das hast du gut gemacht.</p>` : ''}<div class="k-two"><button class="cta alt" data-kid="play" data-x="${g.set.id}" aria-label="Noch einmal spielen">${ic.loop}${reads() ? 'Noch einmal' : ''}</button><button class="cta" data-kid="quit" aria-label="Zur Auswahl">${reads() ? 'Fertig' : ic.ok}</button></div></div></main>`;
       return;
     }
     const top = stage.querySelector('main')?.scrollTop || 0;
-    stage.innerHTML = `<header>${btn('quit', '', ic.x, 'k-quit', 'Spiel beenden')}<span class="bar"><i style="width:${(g.i / g.steps.length) * 100}%"></i></span>${reads() ? '' : btn('help', '', dog(), 'k-help', 'Anleitung noch einmal hören')}</header><main><div class="in g-${s.t}">${reads() ? `<h2>${esc(KIDS.help[s.k][1])}</h2>` : ''}${GAMES[s.t].view(s)}</div></main>`;
+    stage.innerHTML = `<header>${btn('quit', '', ic.x, 'k-quit', 'Spiel beenden')}<span class="bar"><i style="width:${(g.i / g.steps.length) * 100}%"></i></span>${reads() ? '' : btn('help', '', dog(), 'k-help', 'Anleitung noch einmal hören')}</header><main><div class="in g-${s.t}">${reads() ? `<h2>${esc(g.set.help?.[s.k] || KIDS.help[s.k][1])}</h2>` : ''}${GAMES[s.t].view(s)}</div></main>`;
     stage.querySelector('main').scrollTop = top;
   }
   function wobble(x) {
@@ -461,7 +643,13 @@ const createKids = app => {
 
   // ---------- Eingaben ----------
   const DO = {
-    hello: () => speak('bok'),
+    hello: () => speak(lang(kid()) === 'en' ? KIDS.english.hello : 'bok'),
+    lang(x) {
+      try {
+        localStorage.setItem(LANG + active, x);
+      } catch {}
+      app.render();
+    },
     play: x => start(x),
     quit() {
       quit();
@@ -500,6 +688,14 @@ const createKids = app => {
     }
   });
   document.addEventListener('submit', e => {
+    if (e.target.matches('.k-write')) {
+      e.preventDefault();
+      return GAMES.write.type(g.s, $('#k-word').value);
+    }
+    if (e.target.matches('.k-own')) {
+      e.preventDefault();
+      return saveOwn(e.target.querySelector('textarea'));
+    }
     if (e.target.id !== 'kid-form') return;
     e.preventDefault();
     const name = $('#kid-name').value.trim();

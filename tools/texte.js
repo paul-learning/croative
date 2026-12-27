@@ -5,10 +5,10 @@ const path = require('node:path');
 const kurs = require('./kurs.js');
 
 const { COURSE, AUDIO, KIDS, createKidsGames } = kurs(
-  ['course.js', 'audio.js', 'kids-course.js', 'kids-games.js'],
+  ['course.js', 'audio.js', 'kids-course.js', 'kids-english.js', 'kids-games.js'],
   ['COURSE', 'AUDIO', 'KIDS', 'createKidsGames']
 );
-// Text → { u: Tonpaket, t: Text, k: 'w' Wort, 's' Satz oder Name der Stimme, lang: 'de' bei deutschen Anleitungen }
+// Text → { u: Tonpaket, t: Text, k: 'w' Wort, 's' Satz oder Name der Stimme, lang: 'de' oder 'en', fehlt bei Kroatisch }
 const texts = new Map();
 const errors = [];
 const ids = new Set();
@@ -46,7 +46,8 @@ for (const s of KIDS.sets) {
   for (const w of s.w) if (!KIDS.words[w]) errors.push(`unbekanntes Wort in ${s.id}: ${w}`);
 }
 for (const [t, lang, k] of createKidsGames(KIDS).spoken())
-  if (!texts.has(t)) texts.set(t, { u: 'kinder', t, k, ...(lang === 'hr' ? {} : { lang }) });
+  if (!texts.has(t))
+    texts.set(t, { u: lang === 'en' ? 'englisch' : 'kinder', t, k, ...(lang === 'hr' ? {} : { lang }) });
 
 function checkAudio(t) {
   if (!AUDIO[t]) return void errors.push('kein Ton: ' + t);

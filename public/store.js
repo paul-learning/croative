@@ -19,7 +19,8 @@ const Store = (() => {
   });
   const num = (x, d = 0) => (Number.isFinite(x) ? x : d);
   const obj = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
-  // Kinder: { id, name, liest, t: letzte Änderung, done: { Set: wie oft gespielt }, weg: entfernt }.
+  // Kinder: { id, name, liest, t: letzte Änderung, done: { Set: wie oft gespielt }, weg: entfernt,
+  //   en: { t: letzte Änderung, w: [[Englisch, Deutsch]] } eigene Wörter, fehlt ohne eigene }.
   // Name und Einstellung vom neueren Eintrag. Entfernte bleiben als leerer Eintrag, sonst brächte ein Gerät sie zurück.
   function mergeKids(a, b) {
     const out = {};
@@ -30,7 +31,11 @@ const Store = (() => {
       const done = { ...obj(o?.done) };
       for (const [set, n] of Object.entries(obj(k.done))) done[set] = Math.max(num(done[set]), num(n));
       const base = { id: k.id, name: neu.name, liest: !!neu.liest, t: num(neu.t) };
-      out[k.id] = o?.weg || k.weg ? { ...base, name: '', done: {}, weg: true } : { ...base, done };
+      // Eigene Wörter haben eine eigene Zeit. So löscht ein Gerät mit alter App-Version, das sie nicht kennt, sie nicht.
+      const [e, f] = [o?.en, k.en].map(x => (Array.isArray(x?.w) ? x : null));
+      const en = e && f ? (num(f.t) > num(e.t) ? f : e) : e || f;
+      out[k.id] =
+        o?.weg || k.weg ? { ...base, name: '', done: {}, weg: true } : { ...base, done, ...(en ? { en } : {}) };
     }
     return Object.values(out).sort((x, y) => (x.id < y.id ? -1 : 1));
   }

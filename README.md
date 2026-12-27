@@ -61,7 +61,9 @@ Unter Einstellungen „Tägliche Erinnerung“ stellst du eine Uhrzeit ein und e
 
 Oben links wechselst du zwischen deinem Konto und den Kindern. Angelegt werden sie unter Einstellungen, „Kinder“, mit Namen und der Angabe, ob sie schon lesen. Wer noch nicht liest, bekommt Spiele nur mit Bildern und Ton. Punkte, Serie, Herzen und Erinnerung gibt es dort nicht, und dein eigener Lernstand bleibt unberührt. Nach einem Neustart der App bist du wieder in deinem Konto.
 
-Neue Sets kommen in `public/kids-course.js`. Danach wie beim Kurs Aufnahmen erzeugen und `node tools/ids.js` ausführen. Die Namen der Kinder liegen nur im Lernstand, nie im Repo.
+Kinder, die schon lesen, wählen auf ihrer Startseite zwischen Kroatisch und Englisch. Bei Englisch üben sie beide Richtungen und schreiben die Wörter selbst. Eigene Wörter trägst du unter Einstellungen, „Kinder“ ein, eins pro Zeile (`window = Fenster`). Sie liegen nur im Lernstand, ohne Aufnahme spricht sie die Stimme des Geräts.
+
+Neue Sets kommen in `public/kids-course.js`, englische in `public/kids-english.js`. Danach wie beim Kurs Aufnahmen erzeugen und `node tools/ids.js` ausführen. Die Namen der Kinder liegen nur im Lernstand, nie im Repo.
 
 ## Sicherung
 
@@ -98,7 +100,7 @@ Danach `node tools/ids.js` ausführen und mit einchecken. Das merkt sich die neu
 | `public/exercises.js` | Aufgaben bauen und Antworten bewerten |
 | `public/store.js` | Lernstand speichern und zwischen Geräten zusammenführen |
 | `public/app.js`, `art.js` | Bildschirm und Bedienung, Bilder |
-| `public/kids-course.js`, `kids-games.js` | Inhalte für die Kinder und Aufgaben daraus bauen |
+| `public/kids-course.js`, `kids-english.js`, `kids-games.js` | Inhalte für die Kinder und Aufgaben daraus bauen |
 | `public/kids.js`, `kids.css`, `kids-art.js` | Kinderbereich: Auswahl, Spiele, Aussehen, Bilder |
 | `public/updates.js`, `reminder.js`, `sw.js` | Einstellungen für Updates und Erinnerung, Anzeige der Erinnerung |
 | `server/server.js` | Start und Adressen der Schnittstelle |
