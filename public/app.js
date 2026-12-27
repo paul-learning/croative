@@ -241,7 +241,7 @@
     <h2>Spiel</h2><label class="sw">Herzen: Fehler kosten ein Leben<input type="checkbox" id="o-hearts" data-opt="hearts" ${S.opts.hearts ? 'checked' : ''}></label><label class="sw">Töne bei richtig und falsch<input type="checkbox" id="o-sound" data-opt="sound" ${S.opts.sound ? 'checked' : ''}></label>
     ${kids.settings()}
     <h2>Lernstand</h2><p>${Store.status === 'konto' ? (Store.user ? `Angemeldet als ${esc(Store.user)}. Wird auf deinem Server gespeichert und ist auf allen Geräten gleich.` : 'Wird in deinem Claude-Konto gespeichert und ist auf allen Geräten gleich.') : 'Liegt gerade nur in diesem Browser. Sobald die Verbindung zu deinem Konto steht, wird er dort gesichert.'}</p><details><summary>Lernstand auf eine andere Installation mitnehmen</summary><p>Dort kopieren, hier einfügen. Vorhandener Fortschritt bleibt erhalten.</p><textarea id="code" rows="3" aria-label="Lernstand als Text"></textarea><button class="plain" id="exp" data-exp>Meinen Stand kopieren</button> <button class="plain" id="imp" data-imp>Eingefügten Stand übernehmen</button><p id="io" role="status"></p></details>${Store.user ? '<button class="plain" id="logout" data-logout>Abmelden</button> ' : ''}<button class="plain" id="reset" data-reset>${armed ? 'Wirklich alles löschen? Noch einmal tippen' : 'Von vorn beginnen'}</button>
-    <div id="rem"></div><div id="inst"></div><div id="upd"></div><h2>Über die Stimmen</h2><p>Alle Aufnahmen sind mit Supertonic 3 (Supertone Inc.) künstlich erzeugt und können kleine Betonungsfehler haben. Im Zweifel hat die Familie recht.</p></div></section>`;
+    <div id="acc"></div><div id="rem"></div><div id="inst"></div><div id="upd"></div><h2>Über die Stimmen</h2><p>Alle Aufnahmen sind mit Supertonic 3 (Supertone Inc.) künstlich erzeugt und können kleine Betonungsfehler haben. Im Zweifel hat die Familie recht.</p></div></section>`;
     }
   };
   function render() {
@@ -250,6 +250,7 @@
     window.Updates?.draw();
     window.Install?.();
     window.Reminder?.draw();
+    window.Accounts?.draw();
   }
   function go(t, keep) {
     tab = V[t] && t !== 'unit' ? t : 'lernen';
@@ -619,7 +620,7 @@
     go(location.hash.slice(1), true);
     if (sess) draw();
     if (!window.claude) {
-      for (const f of ['updates.js', 'reminder.js']) {
+      for (const f of ['updates.js', 'reminder.js', 'accounts.js']) {
         const u = document.createElement('script');
         u.src = f;
         document.head.append(u);
@@ -634,7 +635,7 @@
         if (
           !sess &&
           !kids.busy() &&
-          !document.activeElement?.matches('#code,#upd-pw,#rem-time,#kid-name,#who,[data-kid-own]')
+          !document.activeElement?.matches('#code,#upd-pw,#acc *,#rem-time,#kid-name,#who,[data-kid-own]')
         )
           render();
       }

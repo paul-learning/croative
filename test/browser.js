@@ -39,7 +39,7 @@ async function openApp(t, { init } = {}) {
     assert.equal((await call('PUT', '/api/progress', { base: version, state })).status, 200);
   };
   await saved(() => true); // Die App hat ihren ersten Stand angelegt.
-  return { page, errors, saved, otherDevice };
+  return { page, errors, saved, otherDevice, pw };
 }
 
 module.exports = { openApp };

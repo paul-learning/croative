@@ -100,7 +100,7 @@ test('unbrauchbare Lernstände werden abgelehnt', async t => {
     (await call('PUT', '/api/progress', { base: 0, state: state() }, { 'content-type': 'text/plain' })).status,
     415
   );
-  assert.deepEqual((await call('GET', '/api/progress')).body, { user: 'ana', version: 0, state: null });
+  assert.deepEqual((await call('GET', '/api/progress')).body, { user: 'ana', admin: true, version: 0, state: null });
 });
 
 test('zweites Konto: eigener Lernstand, keine Updates', async t => {
@@ -112,6 +112,80 @@ test('zweites Konto: eigener Lernstand, keine Updates', async t => {
   assert.equal((await b.call('GET', '/api/update')).status, 403);
   assert.equal((await b.call('POST', '/api/update/install', { password: 'x' })).status, 403);
   assert.deepEqual(await a.call('GET', '/api/update'), { status: 200, body: { alive: false } });
+});
+
+test('eigenes Passwort ändern: nur mit dem bisherigen, andere Geräte werden abgemeldet', async t => {
+  const { url, pw } = await setup(t);
+  const here = await client(url, 'ana', pw);
+  const other = await client(url, 'ana', pw);
+  const change = (current, password) => here.call('POST', '/api/password', { current, password });
+  assert.equal((await change('falsch', 'neues-passwort')).status, 403);
+  assert.equal((await change(pw, 'kurz')).status, 400);
+  assert.equal((await change(pw, ['neues-passwort'])).status, 400);
+  assert.equal((await other.call('GET', '/api/progress')).status, 200, 'Fehlversuche ändern nichts');
+  assert.equal((await change(pw, 'neues-passwort')).status, 200);
+  assert.equal((await here.call('GET', '/api/progress')).status, 200);
+  assert.equal((await other.call('GET', '/api/progress')).status, 401);
+  assert.equal((await login(url, 'ana', pw)).status, 403);
+  assert.equal((await login(url, 'ana', 'neues-passwort')).status, 200);
+});
+
+test('Gastzugang anlegen, neues Passwort setzen, entfernen', async t => {
+  const { url, pw, data } = await setup(t);
+  const { call } = await client(url, 'ana', pw);
+  const names = async () => (await call('GET', '/api/guests')).body.guests;
+  assert.deepEqual(await names(), []);
+  assert.equal((await call('POST', '/api/guests', { name: ' Luka ', password: 'erstes-passwort' })).status, 200);
+  assert.deepEqual(await names(), ['luka']);
+  for (const [b, status] of [
+    [{ name: 'luka', password: 'anderes-passwort' }, 409],
+    [{ name: 'ana', password: 'anderes-passwort' }, 409],
+    [{ name: '<b>', password: 'anderes-passwort' }, 400],
+    [{ name: 'marko', password: 'kurz' }, 400],
+    [{ name: 'marko' }, 400]
+  ])
+    assert.equal((await call('POST', '/api/guests', b)).status, status, JSON.stringify(b));
+
+  const guest = await client(url, 'luka', 'erstes-passwort');
+  await guest.call('PUT', '/api/progress', { base: 0, state: state({ coins: 3 }) });
+  assert.equal((await call('PUT', '/api/guests', { name: 'luka', password: 'zweites-passwort' })).status, 200);
+  assert.equal((await guest.call('GET', '/api/progress')).status, 401);
+  const again = await client(url, 'luka', 'zweites-passwort');
+  assert.equal((await again.call('GET', '/api/progress')).body.state.coins, 3);
+
+  // Das eigene Konto lässt sich auf diesem Weg weder ändern noch löschen.
+  assert.equal((await call('PUT', '/api/guests', { name: 'ana', password: 'anderes-passwort' })).status, 404);
+  assert.equal((await call('DELETE', '/api/guests', { name: 'ana' })).status, 404);
+
+  assert.equal((await call('DELETE', '/api/guests', { name: 'luka' })).status, 200);
+  assert.deepEqual(await names(), []);
+  assert.equal((await again.call('GET', '/api/progress')).status, 401);
+  assert.equal((await login(url, 'luka', 'zweites-passwort')).status, 403);
+  const db = new DatabaseSync(path.join(data, 'kroatisch.db'), { readOnly: true });
+  t.after(() => db.close());
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM progress').get().n, 0, 'Lernstand mit entfernt');
+});
+
+test('Gäste dürfen weder Passwörter noch Gastzugänge ändern', async t => {
+  const { url, pw } = await setup(t);
+  const admin = await client(url, 'ana', pw);
+  await admin.call('POST', '/api/guests', { name: 'luka', password: 'gast-passwort' });
+  const { call } = await client(url, 'luka', 'gast-passwort');
+  for (const [method, p, b] of [
+    ['POST', '/api/password', { current: 'gast-passwort', password: 'neues-passwort' }],
+    ['GET', '/api/guests'],
+    ['POST', '/api/guests', { name: 'marko', password: 'gast-passwort' }],
+    ['PUT', '/api/guests', { name: 'luka', password: 'neues-passwort' }],
+    ['DELETE', '/api/guests', { name: 'luka' }]
+  ])
+    assert.equal((await call(method, p, b)).status, 403, method + ' ' + p);
+  for (const p of ['/api/password', '/api/guests'])
+    assert.equal((await fetch(url + p, { method: 'POST' })).status, 401, p);
+  // Formulare fremder Seiten können kein JSON schicken.
+  const text = { 'content-type': 'text/plain' };
+  assert.equal((await admin.call('POST', '/api/guests', { name: 'x1', password: 'gast-passwort' }, text)).status, 415);
+  assert.equal((await admin.call('POST', '/api/password', { current: pw, password: 'x'.repeat(9) }, text)).status, 415);
+  assert.deepEqual((await admin.call('GET', '/api/guests')).body, { guests: ['luka'] });
 });
 
 test('die tägliche Sicherung lässt sich öffnen und enthält den Lernstand', async t => {

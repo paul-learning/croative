@@ -2,6 +2,7 @@
 // Dieselben Dateien laufen als Claude-Artefakt und auf dem eigenen Server (server/server.js).
 const Store = (() => {
   const KEY = 'hr-progress-v1';
+  const OWNER = 'hr-konto'; // Name des Kontos, zu dem der Stand in diesem Browser gehört
   const blank = () => ({
     v: 1,
     epoch: 0,
@@ -67,6 +68,19 @@ const Store = (() => {
   const sorted = (_, x) =>
     obj(x) === x ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x;
   const same = (a, b) => JSON.stringify(a, sorted) === JSON.stringify(b, sorted);
+  // Meldet sich hier ein anderes Konto an, etwa ein Gast, darf es den alten Stand nicht übernehmen.
+  // true, wenn einer gelöscht wurde. Vor den Gastzugängen stand kein Name dabei, dann gilt er als der des ersten Kontos.
+  function dropForeign({ user, admin }) {
+    try {
+      const owner = localStorage.getItem(OWNER);
+      const foreign = owner ? owner !== user : admin === false && localStorage.getItem(KEY) !== null;
+      if (foreign) localStorage.removeItem(KEY);
+      if (owner !== user) localStorage.setItem(OWNER, user);
+      return foreign;
+    } catch {
+      return false;
+    }
+  }
   const save = s => {
     try {
       localStorage.setItem(KEY, JSON.stringify(s));
@@ -112,6 +126,7 @@ const Store = (() => {
       await fetch('/api/logout', { method: 'POST' });
       try {
         localStorage.removeItem(KEY);
+        localStorage.removeItem(OWNER);
       } catch {}
       location.reload();
     }
@@ -197,6 +212,7 @@ const Store = (() => {
         try {
           const c = await read();
           if (!c) return;
+          if (dropForeign(c)) return location.reload();
           const fresh = c.version !== version || !remote;
           version = Math.max(version, c.version);
           api.user = c.user;

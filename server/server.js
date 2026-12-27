@@ -45,7 +45,8 @@ function serve() {
   }
   async function progressApi(req, res, user, sub) {
     if (sub !== '') return send(res, 404, {});
-    if (req.method === 'GET') return send(res, 200, { user: user.name, ...progress.read(user.id) });
+    if (req.method === 'GET')
+      return send(res, 200, { user: user.name, admin: !!user.admin, ...progress.read(user.id) });
     if (req.method !== 'PUT') return send(res, 404, {});
     if (!isJson(req)) return send(res, 415, {});
     return send(res, ...progress.write(user.id, await readJson(req, 2e6)));
@@ -54,7 +55,31 @@ function serve() {
     if (sub !== '' || req.method !== 'POST') return send(res, 404, {});
     return send(res, 200, { ok: true }, { 'set-cookie': auth.logout(req).cookie });
   }
-  const API = { update: updateApi, reminder: reminderApi, progress: progressApi, logout: logoutApi };
+  async function passwordApi(req, res, user, sub) {
+    if (!user.admin) return send(res, 403, { error: 'Das darf nur das erste Konto.' });
+    if (sub !== '' || req.method !== 'POST') return send(res, 404, {});
+    if (!isJson(req)) return send(res, 415, {});
+    const b = await readJson(req, 4000);
+    return send(res, ...(await auth.changePassword(req, user, b?.current, b?.password)));
+  }
+  async function guestsApi(req, res, user, sub) {
+    if (!user.admin) return send(res, 403, { error: 'Das darf nur das erste Konto.' });
+    if (sub !== '') return send(res, 404, {});
+    if (req.method === 'GET') return send(res, 200, auth.guests.list());
+    const action = { POST: 'create', PUT: 'reset', DELETE: 'remove' }[req.method];
+    if (!action) return send(res, 405, {});
+    if (!isJson(req)) return send(res, 415, {});
+    const b = await readJson(req, 4000);
+    return send(res, ...(await auth.guests[action](b?.name, b?.password)));
+  }
+  const API = {
+    update: updateApi,
+    reminder: reminderApi,
+    progress: progressApi,
+    logout: logoutApi,
+    password: passwordApi,
+    guests: guestsApi
+  };
 
   async function login(req, res) {
     if (!isJson(req)) return send(res, 415, {});

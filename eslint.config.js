@@ -37,7 +37,7 @@ module.exports = [
   { files: ['public/logic.js'], languageOptions: { globals: { module: 'readonly' } } },
   { files: ['public/sw.js'], languageOptions: { globals: globals.serviceworker } },
   {
-    files: ['test/app.test.js', 'test/kids-app.test.js'],
+    files: ['test/app.test.js', 'test/kids-app.test.js', 'test/accounts-app.test.js'],
     languageOptions: { globals: { ...globals.browser, COURSE: 'readonly', KIDS: 'readonly' } }
   }
 ];
