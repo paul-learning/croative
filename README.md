@@ -73,11 +73,11 @@ Unter Einstellungen, „Erinnerung und App“ stellst du eine Uhrzeit ein und er
 
 Oben links wechselst du zwischen deinem Konto und den Kindern. Angelegt werden sie unter Einstellungen, „Kinder“, mit Namen und der Angabe, ob sie schon lesen. Wer noch nicht liest, bekommt Spiele nur mit Bildern und Ton. Punkte, Serie, Herzen und Erinnerung gibt es dort nicht, und dein eigener Lernstand bleibt unberührt. Nach einem Neustart der App bist du wieder in deinem Konto.
 
-Kinder, die schon lesen, wählen auf ihrer Startseite zwischen Kroatisch und Englisch. Bei Englisch üben sie beide Richtungen und schreiben die Wörter selbst. Eigene Wörter trägst du unter Einstellungen, „Kinder“ ein, eins pro Zeile (`window = Fenster`). Sie liegen nur im Lernstand, ohne Aufnahme spricht sie die Stimme des Geräts.
+Kinder, die schon lesen, wählen auf ihrer Startseite zwischen Kroatisch, Englisch und Sachkunde. Bei Englisch üben sie beide Richtungen und schreiben die Wörter selbst. Eigene Wörter trägst du unter Einstellungen, „Kinder“ ein, eins pro Zeile (`window = Fenster`). Sie liegen nur im Lernstand, ohne Aufnahme spricht sie die Stimme des Geräts.
 
 Was die Kinder gespielt haben, zeigt dir die „Lernübersicht“ im Bereich „Verwaltung“ der Einstellungen: Runden, Spielzeit, was auf Anhieb klappt und welche Wörter noch Übung brauchen. Unter „Noch üben“ stehen öfter falsche Wörter zuerst, und ein Wort verschwindet, sobald es zweimal nacheinander ohne Fehler klappt. Die Kinder selbst sehen davon nichts. Nach einem Update lädt die App auf allen Geräten von selbst neu, wenn man zu ihr zurückkehrt. Ergebnisse je Wort bleiben für die letzten 80 Runden je Kind gespeichert, Zeiten für die letzten 500. Neue Spielarten brauchen dafür einen Eintrag in `SKILLS` in `public/kids-report.js`.
 
-Neue Sets kommen in `public/kids-course.js`, englische in `public/kids-english.js`. Danach wie beim Kurs Aufnahmen erzeugen und `node tools/ids.js` ausführen. Die Namen der Kinder liegen nur im Lernstand, nie im Repo.
+Neue Sets kommen in `public/kids-course.js`, englische in `public/kids-english.js`, Sachkunde in `public/kids-science.js`. Texte dort selbst schreiben, nicht aus Arbeitsblättern übernehmen: Die sind urheberrechtlich geschützt, und das Repo ist öffentlich. Danach wie beim Kurs Aufnahmen erzeugen und `node tools/ids.js` ausführen. Die Namen der Kinder liegen nur im Lernstand, nie im Repo.
 
 ## Sicherung
 
@@ -114,7 +114,7 @@ Danach `node tools/ids.js` ausführen und mit einchecken. Das merkt sich die neu
 | `public/exercises.js` | Aufgaben bauen und Antworten bewerten |
 | `public/store.js` | Lernstand speichern und zwischen Geräten zusammenführen |
 | `public/app.js`, `art.js` | Bildschirm und Bedienung, Bilder |
-| `public/kids-course.js`, `kids-english.js`, `kids-games.js` | Inhalte für die Kinder und Aufgaben daraus bauen |
+| `public/kids-course.js`, `kids-english.js`, `kids-science.js`, `kids-games.js` | Inhalte für die Kinder und Aufgaben daraus bauen |
 | `public/kids.js`, `kids.css`, `kids-art.js` | Kinderbereich: Auswahl, Spiele, Aussehen, Bilder |
 | `public/kids-report.js` | Lernübersicht: Spielrunden der Kinder auswerten und anzeigen |
 | `public/updates.js`, `reminder.js`, `sw.js` | Einstellungen für Updates und Erinnerung, Anzeige der Erinnerung |

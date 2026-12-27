@@ -5,27 +5,33 @@ const createKidsReport = (KIDS, { esc, limit = 500, details = 80, render } = {})
   // Dort kann man nichts falsch machen oder es geht ums Gedächtnis.
   const SKILLS = [
     ['Hören und verstehen', ['ear', 'paint']],
+    ['Organe und Gelenke erkennen', ['name', 'body']],
+    ['Wissen', ['job', 'task', 'quiz', 'fact', 'gaps', 'order']],
     ['Lesen und verstehen', ['read', 'riddle', 'odd', 'basket', 'monster', 'cat', 'truth', 'look']],
     ['Von Deutsch nach §', ['trans']],
     ['Von § nach Deutsch', ['back']],
     ['Wörter schreiben', ['spell', 'write']],
     ['Sätze bauen', ['sentence']]
   ];
-  const LANGS = { hr: 'Kroatisch', en: 'Englisch' };
+  const LANGS = { hr: 'Kroatisch', en: 'Englisch', sk: 'Sachkunde' };
   const skillOf = k => SKILLS.findIndex(([, kinds]) => kinds.includes(k));
   const skillName = (i, lang) => SKILLS[i][0].replace('§', LANGS[lang]);
-  const plain = t => t.replace(/^en:/, '').trim();
+  const plain = t => t.replace(/^(en|de):/, '').trim();
 
   const setOf = id =>
     id === 'own' ? { id, title: 'Eigene Wörter', lang: 'en', liest: true } : KIDS.sets.find(s => s.id === id);
-  const langOf = set => (set?.lang === 'en' ? 'en' : 'hr');
+  const langOf = set => set?.lang || 'hr';
   // Deutsche Bedeutung. Eigene Wörter gehen vor, dort kann eine andere stehen als im eingebauten Set.
   function german(kid, w) {
     const own = w.startsWith('en:') && kid.en?.w?.find(x => x[0] === plain(w));
     if (own) return own[1];
     if (Object.hasOwn(KIDS.words, w)) return KIDS.words[w][0];
     const text = [...KIDS.places, ...KIDS.sets.flatMap(s => s.sentences || [])].find(x => x[0] === w);
-    return text?.[1] || '';
+    if (text) return text[1];
+    // Sachkunde: zur Quizfrage die Antwort, zum Satz, ob er stimmt
+    const find = list => KIDS.sets.flatMap(s => s[list] || []).find(x => x[0] === w);
+    const fact = find('facts');
+    return find('quiz')?.[1] || (fact ? (fact[1] ? 'stimmt' : 'stimmt nicht') : '');
   }
 
   // Auswertung für ein Kind und eine Sprache, ohne Bildschirm
@@ -128,7 +134,8 @@ const createKidsReport = (KIDS, { esc, limit = 500, details = 80, render } = {})
     const last = kid.log?.findLast(x => setOf(x.s));
     if (last) return langOf(setOf(last.s));
     const done = Object.keys(kid.done || {});
-    return done.length && done.every(id => langOf(setOf(id)) === 'en') ? 'en' : 'hr';
+    const langs = new Set(done.map(id => langOf(setOf(id))));
+    return langs.size === 1 ? [...langs][0] : 'hr';
   };
   const RESTART =
     'Schließ dort die App einmal ganz, auch in der Liste der zuletzt benutzten Apps, und öffne sie neu. Dann zählt ab der nächsten Runde jedes Wort.';
@@ -158,12 +165,15 @@ const createKidsReport = (KIDS, { esc, limit = 500, details = 80, render } = {})
       now = Date.now();
     if (!kids.length) return '<p>Noch kein Kind angelegt. Das geht in den Einstellungen unter „Kinder“.</p>';
     const kid = kids.find(k => k.id === kidId) || kids[0];
-    // Englisch gibt es nur für Kinder, die lesen, oder wenn schon etwas davon gespielt wurde
-    const both = kid.liest || summary(kid, 'en', now).played.length > 0;
+    // Englisch und Sachkunde gibt es nur für Kinder, die lesen, oder wenn schon etwas davon gespielt wurde
+    const both = kid.liest || ['en', 'sk'].some(x => summary(kid, x, now).played.length > 0);
     const shown = both ? lang || latest(kid) : 'hr';
     const r = summary(kid, shown, now);
-    const other = both ? summary(kid, shown === 'hr' ? 'en' : 'hr', now).practise : [];
-    const code = `lang="${shown}"`;
+    const other = Object.keys(both ? LANGS : {})
+      .filter(x => x !== shown)
+      .map(x => [x, summary(kid, x, now).practise.length])
+      .filter(([, n]) => n);
+    const code = `lang="${shown === 'sk' ? 'de' : shown}"`;
     const head = `<div id="report">${
       kids.length > 1
         ? choice(
@@ -186,7 +196,7 @@ const createKidsReport = (KIDS, { esc, limit = 500, details = 80, render } = {})
         ? `Zeiten und Ergebnisse gibt es seit ${new Date(r.since).toLocaleDateString('de-DE')}.`
         : 'Zeiten und Ergebnisse erscheinen ab der nächsten Runde.'
     }${kid.log?.length > details ? ` Bei den Ergebnissen zählen die letzten ${details} Runden.` : ''} Spielst du selbst im Profil deines Kindes, zählt das mit.</p>
-    <h2>Noch üben</h2>${toPractise(r, word)}${other.length ? `<p class="note">Auf ${LANGS[shown === 'hr' ? 'en' : 'hr']} ${other.length === 1 ? 'gibt es ein Wort' : `gibt es ${other.length} Wörter`} zum Üben, oben umschalten.</p>` : ''}
+    <h2>Noch üben</h2>${toPractise(r, word)}${other.map(([x, n]) => `<p class="note">${x === 'sk' ? 'In' : 'Auf'} ${LANGS[x]} gibt es ${n === 1 ? (x === 'sk' ? 'eine Aufgabe' : 'ein Wort') : `${n} ${x === 'sk' ? 'Aufgaben' : 'Wörter'}`} zum Üben, oben umschalten.</p>`).join('')}
     ${r.solid.length ? `<h2>Sitzt schon</h2><p class="note">Zuletzt zweimal nacheinander ohne Fehler.</p>${more(r.solid.map(word), 10, 'sitzen')}` : ''}
     ${
       r.skills.length

@@ -12,7 +12,13 @@
 //   look   buntes Kleidungsstück finden     opts: [Farbe, Kleid], a, say, listen: erst nur hören
 //   write  englisches Wort selbst schreiben word
 //   wardrobe  Kleider selbst färben         m: { c: Farbe, w: Kleid }
-// Englische Texte beginnen mit „en:“ (siehe kids-english.js). plain nimmt das für die Anzeige weg.
+//   quiz   Frage mit drei Antworten         q, opts, a, why, word: Lösungswort, at: Stelle darin
+//   gaps   Lückentext                       parts: Text und Lücken im Wechsel, tiles
+//   order  Reihenfolge finden               q, parts, tiles
+//   body   Organe an ihren Platz setzen     order: Organe in der Reihenfolge der Fragen
+//   pump   Herz schlagen lassen             beats: wie oft
+// Englische Texte beginnen mit „en:“ (siehe kids-english.js), deutsche mit „de:“ (kids-science.js).
+// plain nimmt das für die Anzeige weg.
 const createKidsGames = KIDS => {
   const shuffle = a => {
     a = [...a];
@@ -30,11 +36,15 @@ const createKidsGames = KIDS => {
     );
   // lj, nj und dž sind im Kroatischen je ein Buchstabe
   const english = t => t.startsWith('en:');
-  const plain = t => (english(t) ? t.slice(3).trim() : t);
-  const letters = w => (english(w) ? [...plain(w).replace(/^an? /, '')] : w.match(/lj|nj|dž|./gu));
+  const german = t => t.startsWith('de:');
+  const plain = t => (english(t) || german(t) ? t.slice(3).trim() : t);
+  // Artikel vor dem Wort: „a guitar“, „die Lunge“
+  const article = w => (german(w) ? /^(der|die|das) (?=.)/ : /^(an?) (?=.)/);
+  const letters = w => (english(w) || german(w) ? [...plain(w).replace(article(w), '')] : w.match(/lj|nj|dž|./gu));
   const words = s => plain(s).split(' ');
   // Zu kurz oder mit Leerzeichen und Bindestrich eignet sich ein Wort nicht zum Buchstabieren
-  const canSpell = w => (english(w) ? /^[a-z]{3,10}$/i.test(letters(w).join('')) : letters(w).length > 3);
+  const canSpell = w =>
+    english(w) || german(w) ? /^[a-zäöüß]{3,12}$/i.test(letters(w).join('')) : letters(w).length > 3;
   // Woher die falschen Antworten kommen: beim Mischen aus demselben Thema, sonst wäre es zu leicht
   const pool = (s, w) => (s.mix ? KIDS.sets.find(x => x !== s && x.lang === s.lang && x.w.includes(w)).w : s.w);
 
@@ -84,6 +94,42 @@ const createKidsGames = KIDS => {
         a: w
       })),
     write: (s, n) => pick(s.w, n).map(word => ({ t: 'write', word })),
+    // Sachkunde: Bild → Name, Erklärung → Name, Name → Erklärung
+    name: (s, n) => MAKE.trans(s, n).map(x => ({ ...x, bare: true })),
+    job: (s, n) =>
+      pick(s.w, n).map(w => ({
+        t: 'pick',
+        show: 'both',
+        text: 'de:' + KIDS.words[w][0],
+        opts: shuffle([w, ...others(pool(s, w), w, 3)]),
+        a: w
+      })),
+    task: (s, n) => MAKE.back(s, n),
+    quiz: (s, n) =>
+      pick(s.quiz, n).map(([q, a, x, y, why], at) => ({
+        t: 'quiz',
+        q,
+        opts: shuffle([a, x, y]),
+        a,
+        why,
+        ...(s.loesung ? { word: s.loesung, at } : {})
+      })),
+    fact: (s, n) =>
+      pick(s.facts, n).map(([q, yes, why]) => ({
+        t: 'quiz',
+        q,
+        opts: ['Stimmt', 'Stimmt nicht'],
+        a: yes ? 'Stimmt' : 'Stimmt nicht',
+        why
+      })),
+    gaps: (s, n) =>
+      pick(s.gaps, n).map(text => {
+        const parts = text.split(/[[\]]/); // ungerade Stellen sind die Lücken
+        return { t: 'gaps', parts, tiles: shuffle(parts.filter((_, i) => i % 2)) };
+      }),
+    order: (s, n) => pick(s.order, n).map(([q, parts]) => ({ t: 'order', q, parts, tiles: shuffle(parts) })),
+    body: () => [{ t: 'body', order: shuffle(Object.keys(KidsArt.BODY)) }],
+    pump: () => [{ t: 'pump', beats: 8 }],
     // Falsch sind: gleiches Kleid in anderer Farbe, anderes Kleid in gleicher Farbe, beides anders
     look: (s, n) =>
       Array.from({ length: n }, (_, i) => {
@@ -151,7 +197,7 @@ const createKidsGames = KIDS => {
       pick(s.w.filter(canSpell), n).map(w => {
         const parts = letters(w);
         const extra = pick(
-          [...(english(w) ? 'aeioumsthy' : 'aeioukmstčšž')].filter(x => !parts.includes(x)),
+          [...(english(w) || german(w) ? 'aeioumsthy' : 'aeioukmstčšž')].filter(x => !parts.includes(x)),
           2
         );
         return {
@@ -184,8 +230,8 @@ const createKidsGames = KIDS => {
       return pick(all, n).map((place, i) => ({ t: 'truth', place, says: right[i] ? place : others(all, place, 1)[0] }));
     }
   };
-  // Selbst geschrieben: Groß und klein, Bindestrich und Apostroph sind egal, „a“ davor darf fehlen oder dazukommen
-  const ARTICLE = /^(an?) (?=.)/;
+  // Selbst geschrieben: Groß und klein, Bindestrich und Apostroph sind egal, „a“ davor darf fehlen oder dazukommen,
+  // „die“ darf fehlen, aber nicht falsch sein
   const bare = t =>
     plain(t)
       .toLowerCase()
@@ -193,31 +239,33 @@ const createKidsGames = KIDS => {
       .replace(/[^\p{L}\p{N}]+/gu, ' ')
       .trim();
   function written(w, typed) {
-    const got = bare(typed),
+    const got = bare(typed);
+    if (german(w)) return [bare(w), bare(w).replace(article(w), '')].includes(got);
+    const ARTICLE = article(w),
       noun = got.replace(ARTICLE, '');
     // „an guitar“ und „a trousers“ sind falsch
-    const article = ARTICLE.exec(got)?.[1];
-    const fits = !article || (article === (/^[aeiou]/.test(noun) ? 'an' : 'a') && !/[^s]s$/.test(noun));
+    const a = ARTICLE.exec(got)?.[1];
+    const fits = !a || (a === (/^[aeiou]/.test(noun) ? 'an' : 'a') && !/[^s]s$/.test(noun));
     return [w, ...(KIDS.words[w]?.[2] || [])].some(
       x => bare(x) === got || (fits && bare(x).replace(ARTICLE, '') === noun)
     );
   }
   // Hilfe nach einem Fehler: die Buchstaben, die vom Anfang an stimmen, und Striche für den Rest
   function hint(w, typed) {
-    const short = t => bare(t).replace(ARTICLE, '').replaceAll(' ', '');
+    const short = t => bare(t).replace(article(w), '').replaceAll(' ', '');
     const right = short(w),
       got = short(typed);
     let n = 0,
       i = 0;
     while (n < right.length && right[n] === got[n]) n++;
-    return [...plain(w).replace(/^an? (?=.)/i, '')].map(c => (/[\p{L}\p{N}]/u.test(c) && i++ >= n ? '_' : c));
+    return [...plain(w).replace(article(w), '')].map(c => (/[\p{L}\p{N}]/u.test(c) && i++ >= n ? '_' : c));
   }
   const build = set => set.spiele.flatMap(([k, n]) => MAKE[k](set, n || 1).map(s => ({ ...s, k })));
 
   // Alles, was gesprochen wird: [Text, Sprache, w Wort oder s Satz]. Für die Aufnahmen und ihre Prüfung.
   function spoken() {
     const out = [];
-    const hr = (t, k = 's') => out.push([t, english(t) ? 'en' : 'hr', k]);
+    const hr = (t, k = 's') => out.push([t, english(t) ? 'en' : german(t) ? 'de' : 'hr', k]);
     for (const w of Object.keys(KIDS.words)) hr(w, 'w');
     for (const s of KIDS.sets) {
       if (s.frage) for (const w of s.w) hr(KIDS.question(w));
@@ -226,6 +274,10 @@ const createKidsGames = KIDS => {
     for (const x of [...Object.values(KIDS.monster).flat(), ...KIDS.places]) hr(x[0]);
     for (const x of KIDS.tips) hr(x[0], 'w');
     for (const x of KIDS.praise) hr(x);
+    const asked = KIDS.sets.flatMap(s => [...(s.quiz || []), ...(s.facts || []), ...(s.order || [])].map(x => x[0]));
+    for (const q of new Set(asked)) hr('de:' + q);
+    for (const s of KIDS.sets) for (const x of s.gaps || []) hr('de:' + x.replace(/[[\]]/g, ''));
+    for (const x of [KIDS.science.hello, ...KIDS.science.praise]) hr(x);
     const e = KIDS.english;
     for (const x of [e.hello, ...e.praise]) hr(x);
     for (const s of KIDS.sets)
@@ -234,5 +286,5 @@ const createKidsGames = KIDS => {
     for (const [ear] of Object.values(KIDS.help)) if (ear) out.push([ear, 'de', 's']);
     return out;
   }
-  return { build, spoken, letters, plain, english, shuffle, written, hint };
+  return { build, spoken, letters, plain, english, german, shuffle, written, hint };
 };

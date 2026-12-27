@@ -5,7 +5,7 @@ const path = require('node:path');
 const kurs = require('./kurs.js');
 
 const { COURSE, AUDIO, KIDS, createKidsGames } = kurs(
-  ['course.js', 'audio.js', 'kids-course.js', 'kids-english.js', 'kids-games.js'],
+  ['course.js', 'audio.js', 'kids-course.js', 'kids-english.js', 'kids-science.js', 'kids-games.js'],
   ['COURSE', 'AUDIO', 'KIDS', 'createKidsGames']
 );
 // Text → { u: Tonpaket, t: Text, k: 'w' Wort, 's' Satz oder Name der Stimme, lang: 'de' oder 'en', fehlt bei Kroatisch }
@@ -44,10 +44,15 @@ for (const u of COURSE) {
 for (const s of KIDS.sets) {
   id(s.id);
   for (const w of s.w) if (!KIDS.words[w]) errors.push(`unbekanntes Wort in ${s.id}: ${w}`);
+  const asked = s.spiele.find(([k]) => k === 'quiz')?.[1];
+  if (s.loesung && (s.loesung.length !== asked || s.quiz.length !== asked))
+    errors.push(`Lösungswort in ${s.id} braucht ${s.loesung.length} Fragen`);
 }
 for (const [t, lang, k] of createKidsGames(KIDS).spoken())
-  if (!texts.has(t))
-    texts.set(t, { u: lang === 'en' ? 'englisch' : 'kinder', t, k, ...(lang === 'hr' ? {} : { lang }) });
+  if (!texts.has(t)) {
+    const u = lang === 'en' ? 'englisch' : t.startsWith('de:') ? 'sachkunde' : 'kinder';
+    texts.set(t, { u, t, k, ...(lang === 'hr' ? {} : { lang }) });
+  }
 
 function checkAudio(t) {
   if (!AUDIO[t]) return void errors.push('kein Ton: ' + t);

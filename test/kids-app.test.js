@@ -5,7 +5,7 @@ const { openApp } = require('./browser.js');
 const kurs = require('../tools/kurs.js');
 
 const { KIDS, createKidsReport } = kurs(
-  ['kids-course.js', 'kids-english.js', 'kids-report.js'],
+  ['kids-course.js', 'kids-english.js', 'kids-science.js', 'kids-report.js'],
   ['KIDS', 'createKidsReport']
 );
 
@@ -25,10 +25,12 @@ function hurry() {
 // Ein Schritt so, wie ein Kind tippt. Kennt die Wörter aus KIDS und das, was auf dem Bildschirm steht.
 function step({ wrong }) {
   // Schreiben: das Wort über das deutsche Wort oder die Ziffer finden, ab und zu falsch
+  const lang = document.querySelector('.k-lang [aria-pressed]')?.dataset.x;
+  const mine = w => (w.match(/^(en|de):/)?.[1] || 'hr') === (lang === 'sk' ? 'de' : lang || 'hr');
   const input = document.querySelector('#k-word');
   if (input) {
     const de = document.querySelector('#kids .k-ask, #kids .k-word').innerText;
-    const word = Object.keys(KIDS.words).find(w => w.startsWith('en:') && KIDS.words[w][0] === de);
+    const word = Object.keys(KIDS.words).find(w => mine(w) && KIDS.words[w][0] === de);
     input.value = wrong ? 'xx' : word.slice(3);
     input.form.requestSubmit();
     return 'write';
@@ -45,9 +47,7 @@ function step({ wrong }) {
     const mem = (window.memo ??= new Map());
     const word = c =>
       Object.entries(KIDS.words).find(
-        ([w, [de]]) =>
-          w.startsWith('en:') === !!document.querySelector('.k-lang [data-x=en][aria-pressed]') &&
-          (w.replace('en:', '').trim() === c.innerText.trim() || de === c.ariaLabel)
+        ([w, [de]]) => mine(w) && (w.replace(/^(en|de):/, '').trim() === c.innerText.trim() || de === c.ariaLabel)
       )?.[0];
     cards.forEach((c, i) => c.classList.contains('up') && mem.set(i, word(c)));
     const up = cards.findIndex(c => c.matches('.up:not(.done)'));
@@ -86,9 +86,10 @@ async function addKid(page, name, reads) {
 for (const [name, reads, ids, lang] of [
   ['Lea', true, ['g1', 'g2', 'g3', 'g4', 'g5']],
   ['Tin', false, ['k1', 'k2', 'k3', 'k4', 'k5']],
-  ['Lea', true, ['e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7', 'e8', 'e9'], 'Englisch']
+  ['Lea', true, ['e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7', 'e8', 'e9'], 'Englisch'],
+  ['Lea', true, ['sk1', 'sk2', 'sk3', 'sk4', 'sk5', 'sk6', 'sk7', 'sk8'], 'Sachkunde']
 ])
-  test(`alle Spiele ${reads ? 'mit' : 'ohne'} Lesen ${lang ? 'auf Englisch ' : ''}lassen sich zu Ende spielen`, async t => {
+  test(`alle Spiele ${reads ? 'mit' : 'ohne'} Lesen ${lang ? `(${lang}) ` : ''}lassen sich zu Ende spielen`, async t => {
     const { page, errors, saved } = await openApp(t, { init: hurry });
     await addKid(page, name, reads);
     const before = await saved(s => s.kids.length === 1);
@@ -96,7 +97,7 @@ for (const [name, reads, ids, lang] of [
     if (lang) await page.getByRole('button', { name: lang }).click();
     assert.deepEqual(await page.locator('[data-kid=play]').evaluateAll(b => b.map(x => x.dataset.x)), ids);
     for (const id of ids) {
-      assert.ok((await play(page, id)).size >= (id === 'e6' ? 2 : 3), id);
+      assert.ok((await play(page, id)).size >= (['e6', 'sk6'].includes(id) ? 2 : 3), id);
       await page.click('.k-end [data-kid=quit]');
       await page.locator(`[data-x=${id}] .k-paw`).waitFor();
     }
@@ -214,6 +215,45 @@ test('wechseln, neu laden, zurück zum eigenen Konto, entfernen', async t => {
   const s = await saved(x => x.kids[0].weg);
   assert.equal(s.kids[0].name, '');
   assert.equal(await page.locator('#who option').count(), 2);
+  assert.deepEqual(errors, []);
+});
+
+test('Sachkunde: Lösungswort wächst, Organ springt nur an seinen Platz, Eltern sehen Fragen zum Üben', async t => {
+  const { page, errors, saved } = await openApp(t, { init: hurry });
+  await addKid(page, 'Lea', true);
+  await page.selectOption('#who', { label: 'Lea' });
+  await page.getByRole('button', { name: 'Sachkunde' }).click();
+  await page.getByRole('heading', { name: 'Hallo, Lea!' }).waitFor();
+  await page.click('[data-kid=play][data-x=sk6]');
+  const letters = async () => (await page.locator('.k-slots').innerText()).replace(/\s/g, '');
+  assert.equal(await letters(), '');
+  await page.locator('.k-card:not(.a)').first().click();
+  assert.equal(await letters(), '');
+  await page.click('.k-card.a');
+  assert.equal(await letters(), 'S');
+  await page.click('.k-quit');
+  await page.click('[data-kid=play][data-x=sk1]');
+  while (!(await page.locator('.g-body').count())) {
+    await page.evaluate(step, { wrong: false });
+    await page.waitForTimeout(15);
+  }
+  const spots = page.locator('.k-body button');
+  assert.equal(await spots.count(), 8);
+  await page.locator('.k-body button:not(.a)').first().click();
+  assert.equal(await spots.count(), 8);
+  // Kein Platz liegt so, dass ein anderer ihn verdeckt
+  for (let n = 8; n; n--) {
+    assert.equal(await spots.count(), n);
+    await page.click('.k-body button.a');
+  }
+  await page.click('.k-quit');
+  await saved(s => s.kids[0].log?.length === 2);
+  await page.selectOption('#who', { label: 'Ana' });
+  await page.click('#go-mehr');
+  await page.click('#m-uebersicht');
+  const report = await page.locator('#report').innerText();
+  for (const x of ['Baderegeln', 'Organe und Gelenke erkennen', '1 von 1 Mal falsch'])
+    assert.ok(report.includes(x), x + ' fehlt in: ' + report);
   assert.deepEqual(errors, []);
 });
 

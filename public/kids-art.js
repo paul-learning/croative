@@ -22,6 +22,53 @@ const KidsArt = (() => {
     poster: '4 2 92 116',
     comic: '4 2 98 116'
   };
+  // Organe und Gelenke für Sachkunde (Zeichenfläche 100 × 100). Bei den Gelenken bewegt sich der Teil mit .move (kids.css).
+  const tube = (d, colour, width) =>
+    `<path d="${d}" fill="none" stroke="#23272b" stroke-width="${width + 5}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${colour}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const small = tube('M34 38h30q8 0 8 7t-8 7H38q-8 0-8 7t8 7h26q8 0 8 7t-8 7H46', '#f4a3a0', 8);
+  const large = tube('M22 78V32q0-10 10-10h38q10 0 10 10v42q0 10-10 10H56v8', '#c9705f', 11);
+  const bones = '#fbf3dc';
+  const BODIES = {
+    herz: `<path d="M40 30V8h9v18M56 26V6h9v22" fill="#5b8fd6" ${line}/><path d="M50 32Q38 18 24 28 10 40 20 62q10 20 34 32 26-14 32-36 5-22-10-30-14-7-26 4z" fill="#e0303f" ${line}/><path d="M58 40q-8 16 4 40M58 56l12-8M59 66l-14-8" fill="none" stroke="#9d1628" stroke-width="3" stroke-linecap="round"/>`,
+    lunge: `<path d="M46 6h8v28l12 10-5 6-11-9-11 9-5-6 12-10z" fill="#bfe3ee" ${line}/><path d="M36 26Q12 34 8 82q0 10 12 8 22-2 24-14V46q0-20-8-20zM64 26q24 8 28 56 0 10-12 8-22-2-24-14V46q0-20 8-20z" fill="#f08fa0" ${line}/><path d="M36 42q-8 12-16 34M31 54l-12 2M28 62l8 10M64 42q8 12 16 34M69 54l12 2M72 62l-8 10" fill="none" stroke="#b8475d" stroke-width="3" stroke-linecap="round"/>`,
+    magen: `<path d="M44 6h12v20q4-8 16-6 20 6 18 34-4 32-36 34-18 0-26-10-6-4-8 4v10H8V78q2-20 20-18 12 4 18-6 2-8-2-22z" fill="#ef8f7a" ${line}/><path d="M50 58q18-10 36-2-6 28-32 28-14 0-20-9 14-5 16-17z" fill="#cfd65a"/><circle cx="60" cy="66" r="3" fill="#fff"/><circle cx="70" cy="72" r="4" fill="#fff"/>`,
+    leber: `<path d="M8 62Q6 26 40 22q34-6 54 6 2 12-20 24-16 8-28 18-22 18-34 10-4-6-4-18z" fill="#a8452f" ${line}/><path d="M58 21q-8 16-6 42" fill="none" stroke="#6f2718" stroke-width="4" stroke-linecap="round"/><path d="M18 50q4-14 20-18" fill="none" stroke="#e08a72" stroke-width="5" stroke-linecap="round"/>`,
+    nieren: `<path d="M38 48q-2 22 4 46M62 48q2 22-4 46" fill="none" stroke="#e8b93c" stroke-width="6" stroke-linecap="round"/><path d="M28 12Q6 14 8 44q2 28 20 28 14-2 12-16-8-8 0-20 2-22-12-24zM72 12q22 2 20 32-2 28-20 28-14-2-12-16 8-8 0-20-2-22 12-24z" fill="#b5483f" ${line}/><path d="M18 36q4-12 12-12M82 36q-4-12-12-12" fill="none" stroke="#e59a8c" stroke-width="5" stroke-linecap="round"/>`,
+    darm: large + small,
+    duenndarm: `<g transform="translate(-26 -34) scale(1.500)">${small}</g>`,
+    dickdarm: large,
+    gehirn: `<path d="M56 66l6 26h12l-4-28z" fill="#d98a9a" ${line}/><path d="M16 60Q4 50 12 38q0-14 14-16 8-14 24-10 16-6 24 8 16 4 14 20 8 14-6 22-4 10-18 6-10 8-22 2-20 6-26-10z" fill="#f4a9b8" ${line}/><path d="M26 24q2 10 12 10M50 13q-6 10 4 16t-2 16M74 21q-10 4-6 14t16 6M14 42q12-4 18 6t14 4M38 70q0-10 10-12M80 60q-10 2-16-6" fill="none" stroke="#b8566c" stroke-width="3.500" stroke-linecap="round"/>`,
+    blase: `<path d="M24 6q0 18 12 24M76 6q0 18-12 24" fill="none" stroke="#e8b93c" stroke-width="6" stroke-linecap="round"/><path d="M50 22q34 0 34 28 0 22-26 30v14H42V80Q16 72 16 50q0-28 34-28z" fill="#f2a58e" ${line}/><path d="M25 46q12 6 25 0t25 0q2 20-25 27-27-7-25-27z" fill="#ffd21f"/>`,
+    kugelgelenk: `<path d="M40 4h20v22q22 4 24 30H66q-4-14-16-14T34 56H16q2-26 24-30z" fill="${bones}" ${line}/><g class="move kreis"><path d="M43 70h14v24H43z" fill="${bones}" ${line}/><circle cx="50" cy="60" r="15" fill="#8fd0dc" ${line}/></g>`,
+    scharniergelenk: `<path d="M22 6h20v36h-20z" fill="${bones}" ${line}/><circle cx="32" cy="50" r="17" fill="${bones}" ${line}/><g class="move klapp"><path d="M32 41h58v18H32z" fill="#8fd0dc" ${line}/><circle cx="32" cy="50" r="9" fill="#8fd0dc" ${line}/></g>`,
+    sattelgelenk: `<path d="M38 72h24v24H38z" fill="${bones}" ${line}/><path d="M12 50q4 0 10 8 28 16 56 0 6-8 10-8 6 26-24 28H36Q6 76 12 50z" fill="${bones}" ${line}/><g class="move kipp"><path d="M40 4h20v24q16 4 20 18-4 14-30 14T20 46q4-14 20-18z" fill="#8fd0dc" ${line}/></g>`
+  };
+  // Umriss für das Körper-Spiel (Zeichenfläche 300 × 400) und wo jedes Organ sitzt, hintere zuerst:
+  // [x, y der Mitte, Größe, x, y des Knopfs, wenn er woanders liegt]
+  const OUTLINE = `<path d="M128 104v20q-4 12-34 16-34 6-40 40L36 300h30l14-80 4 60-8 118h148l-8-118 4-60 14 80h30l-18-120q-6-34-40-40-30-4-34-16v-20z" fill="#fbdcc4" ${line}/><path d="M150 6q46 0 46 52 0 50-46 58-46-8-46-58 0-52 46-52z" fill="#fbdcc4" ${line}/><path d="M134 94q16 10 32 0M132 80v1M168 80v1" fill="none" ${line}/>`;
+  const BODY = {
+    'de:die Nieren': [150, 276, 96, 112, 286],
+    'de:das Gehirn': [150, 42, 66],
+    'de:die Lunge': [128, 172, 88],
+    'de:das Herz': [172, 182, 48],
+    'de:die Leber': [124, 236, 62],
+    'de:der Magen': [180, 242, 54],
+    'de:der Darm': [150, 314, 70, 164, 316],
+    'de:die Blase': [150, 368, 40]
+  };
+  // placed: Organe, die schon sitzen
+  const body = placed =>
+    `<svg viewBox="0 0 300 400" aria-hidden="true">${OUTLINE}${Object.entries(BODY)
+      .filter(([w]) => placed.includes(w))
+      .map(
+        ([w, [x, y, size]]) =>
+          `<svg x="${x - size / 2}" y="${y - size / 2}" width="${size}" height="${size}" viewBox="0 0 100 100">${BODIES[KIDS.words[w][1].slice(1)]}</svg>`
+      )
+      .join('')}</svg>`;
+  Object.assign(PARTS, BODIES);
+  for (const x of Object.keys(BODIES)) BOX[x] = '0 0 100 100';
+  PARTS.koerper = OUTLINE;
+  BOX.koerper = '0 0 300 400';
   const thing = name => `<svg viewBox="${BOX[name]}" aria-hidden="true">${PARTS[name]}</svg>`;
   const room = () =>
     `<svg viewBox="0 0 360 320" aria-hidden="true"><path d="M0 0h360v214H0z" fill="#ffe9a8"/><path d="M0 214h360v106H0z" fill="#e8c593"/><path d="M0 210h360v7H0z" fill="#fff"/><ellipse cx="170" cy="284" rx="78" ry="17" fill="#8fd0dc"/>${['prozor', 'ormar', 'stol', 'krevet', 'kutija'].map(x => PARTS[x]).join('')}</svg>`;
@@ -100,5 +147,5 @@ const KidsArt = (() => {
     '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="16" rx="5.500" ry="4.500"/><circle cx="5" cy="11" r="2.300"/><circle cx="9.500" cy="6.500" r="2.500"/><circle cx="14.500" cy="6.500" r="2.500"/><circle cx="19" cy="11" r="2.300"/></svg>';
   const basket =
     '<svg viewBox="0 0 200 60" preserveAspectRatio="none" aria-hidden="true"><path d="M6 8h188l-18 50H24z" fill="#c98b4e"/><path d="M12 24h176M18 40h164M50 8l8 50M100 8v50M150 8l-8 50" stroke="#9a6433" stroke-width="4"/><path d="M2 4h196v9H2z" fill="#9a6433"/></svg>';
-  return { thing, wear, WEAR, room, monster, paint, PAINT, bone, paw, basket };
+  return { thing, body, BODY, wear, WEAR, room, monster, paint, PAINT, bone, paw, basket };
 })();

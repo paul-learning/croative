@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const kurs = require('../tools/kurs.js');
 
 const { KIDS, createKidsReport } = kurs(
-  ['kids-course.js', 'kids-english.js', 'kids-report.js'],
+  ['kids-course.js', 'kids-english.js', 'kids-science.js', 'kids-report.js'],
   ['KIDS', 'createKidsReport']
 );
 const { summary, SKILLS } = createKidsReport(KIDS);
@@ -14,7 +14,7 @@ const round = (ago, s, r, x) => ({ t: NOW - ago * DAY, s, d: 60, e: 1, r, ...x }
 const kid = (log, x) => ({ id: 'a', name: 'A', liest: true, done: {}, log, ...x });
 
 test('jede Spielart ist einer Fähigkeit zugeordnet oder zählt bewusst nicht', () => {
-  const unrated = ['cards', 'memo', 'doors', 'count', 'studio', 'tip', 'wardrobe'];
+  const unrated = ['cards', 'memo', 'doors', 'count', 'studio', 'tip', 'wardrobe', 'pump'];
   const rated = SKILLS.flatMap(([, kinds]) => kinds);
   for (const s of KIDS.sets)
     for (const [k] of s.spiele) assert.ok(rated.includes(k) !== unrated.includes(k), `${s.id} ${k}`);
@@ -41,6 +41,27 @@ test('Runden, Zeit und Häufigkeit je Sprache, auch von vor der Übersicht', () 
   const en = summary(k, 'en', NOW);
   assert.deepEqual([en.rounds, en.played.map(x => x.id)], [1, ['e8']]);
   assert.deepEqual(summary(kid(undefined), 'hr', NOW).played, [], 'alter Lernstand ohne Runden');
+});
+
+test('Sachkunde wird getrennt gezählt und nennt zur Frage die Antwort', () => {
+  const [q, answer] = KIDS.sets.find(s => s.id === 'sk6').quiz[0];
+  const k = kid([
+    round(1, 'e8', [['trans', 'en:cat', 1]]),
+    round(0, 'sk6', [
+      ['quiz', q, 1],
+      ['write', 'de:die Nieren', 1]
+    ])
+  ]);
+  const r = summary(k, 'sk', NOW);
+  assert.deepEqual(
+    r.practise.map(x => [x.w, x.de]),
+    [
+      [q, answer],
+      ['die Nieren', KIDS.words['de:die Nieren'][0]]
+    ]
+  );
+  assert.equal(summary(k, 'hr', NOW).rounds, 0);
+  assert.match(text(k), /Auf Englisch gibt es ein Wort zum Üben/);
 });
 
 test('sitzt nach zweimal ohne Fehler, üben nach einem Fehler, je Fähigkeit getrennt', () => {
