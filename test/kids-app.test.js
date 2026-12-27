@@ -241,7 +241,19 @@ test('Sachkunde: Lösungswort wächst, Organ springt nur an seinen Platz, Eltern
   assert.equal(await spots.count(), 8);
   await page.locator('.k-body button:not(.a)').first().click();
   assert.equal(await spots.count(), 8);
-  // Kein Platz liegt so, dass ein anderer ihn verdeckt
+  // Auch auf kleinen und niedrigen Bildschirmen verdeckt kein Platz einen anderen
+  for (const [width, height] of [
+    [320, 568],
+    [800, 360],
+    [390, 800]
+  ]) {
+    await page.setViewportSize({ width, height });
+    const gap = await spots.evaluateAll(all => {
+      const at = all.map(b => b.getBoundingClientRect());
+      return Math.min(...at.flatMap((p, i) => at.slice(i + 1).map(q => Math.hypot(p.x - q.x, p.y - q.y) - p.width)));
+    });
+    assert.ok(gap >= 0, `${width}×${height}: ${gap}`);
+  }
   for (let n = 8; n; n--) {
     assert.equal(await spots.count(), n);
     await page.click('.k-body button.a');

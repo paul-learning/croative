@@ -4,7 +4,7 @@
 // app: { esc, ic, dog, say, hush, beep, state, save, render, go, ownName } aus app.js
 const createKids = app => {
   const { esc, ic, dog } = app;
-  const { build, plain, english, german, shuffle, written, hint } = createKidsGames(KIDS);
+  const { build, plain, english, german, shuffle, written, hint, wrongArticle } = createKidsGames(KIDS);
   const $ = s => document.querySelector(s);
   const LONGEST = 8000; // so lange darf eine Aufnahme samt Laden dauern
   const KEY = 'hr-kind'; // nur für diese Sitzung: Ein neuer Start beginnt immer beim eigenen Konto
@@ -473,9 +473,11 @@ const createKids = app => {
         const help =
           s.misses > 1
             ? `<p class="k-text">${ear('Vorlesen')}${hr(s.word)}</p><p class="k-de">Schreib es ab.</p>`
-            : s.misses
-              ? `<p class="k-hint" lang="${code(s.word)}" aria-label="Hilfe">${s.hint.map(c => `<span>${esc(c)}</span>`).join('')}</p>`
-              : '';
+            : s.misses && s.article
+              ? '<p class="k-de">Das Wort stimmt. Heißt es der, die oder das?</p>'
+              : s.misses
+                ? `<p class="k-hint" lang="${code(s.word)}" aria-label="Hilfe">${s.hint.map(c => `<span>${esc(c)}</span>`).join('')}</p>`
+                : '';
         return `<div class="k-pic">${img(s.word)}</div>${pic ? `<p class="k-ask">${esc(de)}</p>` : ''}${
           s.hit
             ? `<p class="k-text">${ear('Vorlesen')}${hr(s.word)}</p>${next()}`
@@ -488,6 +490,7 @@ const createKids = app => {
         if (written(s.word, typed)) return hit('fertig', s.word);
         oops(s);
         s.hint = hint(s.word, typed);
+        s.article = wrongArticle(s.word, typed);
         // Beim ersten Mal verbessern, danach steht das Wort da und wird frisch abgeschrieben
         s.typed = s.misses > 1 ? '' : typed;
         if (s.misses === 2) {

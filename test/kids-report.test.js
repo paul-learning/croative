@@ -49,7 +49,9 @@ test('Sachkunde wird getrennt gezählt und nennt zur Frage die Antwort', () => {
     round(1, 'e8', [['trans', 'en:cat', 1]]),
     round(0, 'sk6', [
       ['quiz', q, 1],
-      ['write', 'de:die Nieren', 1]
+      ['write', 'de:die Nieren', 1],
+      ['gaps', 'Gewitter', 1],
+      ['order', 'Welchen Weg nimmt der Urin?', 1]
     ])
   ]);
   const r = summary(k, 'sk', NOW);
@@ -57,7 +59,9 @@ test('Sachkunde wird getrennt gezählt und nennt zur Frage die Antwort', () => {
     r.practise.map(x => [x.w, x.de]),
     [
       [q, answer],
-      ['die Nieren', KIDS.words['de:die Nieren'][0]]
+      ['die Nieren', KIDS.words['de:die Nieren'][0]],
+      ['Gewitter', 'Bei Gewitter gehe ich sofort hinaus.'],
+      ['Welchen Weg nimmt der Urin?', 'Nieren, Blase, Toilette']
     ]
   );
   assert.equal(summary(k, 'hr', NOW).rounds, 0);

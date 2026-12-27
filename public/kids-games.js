@@ -250,6 +250,8 @@ const createKidsGames = KIDS => {
       x => bare(x) === got || (fits && bare(x).replace(ARTICLE, '') === noun)
     );
   }
+  // Nur der Artikel ist falsch: „die Herz“
+  const wrongArticle = (w, typed) => german(w) && !written(w, typed) && written(w, bare(typed).replace(article(w), ''));
   // Hilfe nach einem Fehler: die Buchstaben, die vom Anfang an stimmen, und Striche für den Rest
   function hint(w, typed) {
     const short = t => bare(t).replace(article(w), '').replaceAll(' ', '');
@@ -286,5 +288,5 @@ const createKidsGames = KIDS => {
     for (const [ear] of Object.values(KIDS.help)) if (ear) out.push([ear, 'de', 's']);
     return out;
   }
-  return { build, spoken, letters, plain, english, german, shuffle, written, hint };
+  return { build, spoken, letters, plain, english, german, shuffle, written, hint, wrongArticle };
 };

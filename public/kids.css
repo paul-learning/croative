@@ -77,6 +77,7 @@
 .k-write input{display:block;width:100%;height:60px;margin-bottom:16px;padding:0 16px;font:700 26px "Baloo 2",Figtree,sans-serif;text-align:center;border:3px solid var(--line);border-radius:18px;background:var(--bg);color:var(--ink)}
 .k-hint{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;font:700 26px/1.2 "Baloo 2",Figtree,sans-serif}.k-hint span{min-width:16px;text-align:center}
 /* Sachkunde */
+.k-card b[lang=de]{hyphens:auto;overflow-wrap:anywhere}
 .k-icon svg{height:56px;max-width:64px;vertical-align:middle}
 .k-grid.lang{grid-template-columns:1fr}.lang .k-card{min-height:64px;padding:8px 14px}
 .k-why{margin:16px 0 0;padding:12px 16px;border-radius:16px;background:var(--good);font-size:18px;line-height:1.35;text-align:center}
@@ -85,7 +86,7 @@
 .g-gaps .k-tiles button,.g-order .k-tiles button{font-size:20px}
 .k-steps{list-style:none;counter-reset:n;margin:0 auto 24px;padding:0;max-width:300px;display:grid;gap:8px}.k-steps li{counter-increment:n;display:flex;align-items:center;gap:12px;min-height:48px;padding:4px 14px;border:3px dashed var(--line);border-radius:16px;font:700 20px/1.2 "Baloo 2",Figtree,sans-serif}.k-steps li::before{content:counter(n);color:var(--mute)}.k-steps .ok{border:3px solid #4c9f3d;background:var(--good)}
 .k-organ{display:flex;align-items:center;justify-content:center;gap:12px;min-height:64px;margin-bottom:6px;font-size:22px}.k-organ svg:not(.i){height:60px}.k-organ .k-ear{width:48px;height:44px;border-radius:14px;margin:0;box-shadow:0 4px 0 #0a5f7c}.k-organ .k-ear .i{width:26px;height:26px}
-.k-body{max-width:min(100%,46vh)}.k-body button{width:46px;height:46px}.k-body .a{z-index:1}
+.k-body{max-width:min(100%,max(46vh,270px))}.k-body button{width:46px;height:46px}
 .k-heart{display:block;width:210px;margin:0 auto 14px;transition:transform .15s}.k-heart svg{display:block;width:100%}.k-heart.zu{transform:scale(.84)}.g-pump .k-ask{min-height:58px}
 .k-flow{display:flex;justify-content:center;gap:8px}.k-flow i{width:22px;height:22px;border-radius:50% 50% 50% 4px;transform:rotate(135deg);background:var(--line)}.k-flow .on{background:var(--red)}
 .move{transform-box:view-box;animation:2.4s ease-in-out infinite alternate}.kreis{transform-origin:50% 60%;animation-name:kreis}.klapp{transform-origin:32% 50%;animation-name:klapp}.kipp{transform-origin:50% 90%;animation-name:kipp}

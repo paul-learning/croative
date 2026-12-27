@@ -47,13 +47,13 @@ const KidsArt = (() => {
   // [x, y der Mitte, Größe, x, y des Knopfs, wenn er woanders liegt]
   const OUTLINE = `<path d="M128 104v20q-4 12-34 16-34 6-40 40L36 300h30l14-80 4 60-8 118h148l-8-118 4-60 14 80h30l-18-120q-6-34-40-40-30-4-34-16v-20z" fill="#fbdcc4" ${line}/><path d="M150 6q46 0 46 52 0 50-46 58-46-8-46-58 0-52 46-52z" fill="#fbdcc4" ${line}/><path d="M134 94q16 10 32 0M132 80v1M168 80v1" fill="none" ${line}/>`;
   const BODY = {
-    'de:die Nieren': [150, 276, 96, 112, 286],
+    'de:die Nieren': [150, 276, 96, 108, 290],
     'de:das Gehirn': [150, 42, 66],
-    'de:die Lunge': [128, 172, 88],
-    'de:das Herz': [172, 182, 48],
-    'de:die Leber': [124, 236, 62],
-    'de:der Magen': [180, 242, 54],
-    'de:der Darm': [150, 314, 70, 164, 316],
+    'de:die Lunge': [150, 172, 108, 124, 158],
+    'de:das Herz': [160, 188, 46, 176, 182],
+    'de:die Leber': [122, 236, 62, 118, 236],
+    'de:der Magen': [180, 242, 54, 182, 238],
+    'de:der Darm': [150, 314, 70, 164, 306],
     'de:die Blase': [150, 368, 40]
   };
   // placed: Organe, die schon sitzen

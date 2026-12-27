@@ -7,7 +7,7 @@ const { KIDS, KidsArt, createKidsGames } = kurs(
   ['kids-course.js', 'kids-english.js', 'kids-science.js', 'kids-games.js', 'kids-art.js'],
   ['KIDS', 'KidsArt', 'createKidsGames']
 );
-const { build, spoken, letters, written, hint } = createKidsGames(KIDS);
+const { build, spoken, letters, written, hint, wrongArticle } = createKidsGames(KIDS);
 
 test('je fünf kroatische Sets mit und ohne Lesen, neun englische, acht zu Sachkunde, jede Anleitung ist da', () => {
   const count = (liest, lang) => KIDS.sets.filter(s => s.liest === liest && s.lang === lang).length;
@@ -80,6 +80,7 @@ test('Schreiben: Groß und klein, Artikel und Bindestrich sind egal, Tippfehler 
   assert.ok(!written('en:trousers', 'a trousers'));
   for (const x of ['die Nieren', 'nieren', ' Die  Nieren ']) assert.ok(written('de:die Nieren', x), x);
   for (const x of ['Niren', 'der Nieren', 'die', '']) assert.ok(!written('de:die Nieren', x), x);
+  assert.ok(wrongArticle('de:das Herz', 'die Herz') && !wrongArticle('de:das Herz', 'die Hertz'));
   assert.equal(hint('de:der Dünndarm', 'Dündam').join(''), 'Dün_____');
   assert.equal(hint('en:T-shirt', 'tsh').join(''), 'T-sh___');
   assert.equal(hint('en:yellow', 'yelow').join(''), 'yel___');

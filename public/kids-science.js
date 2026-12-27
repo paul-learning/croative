@@ -14,7 +14,7 @@
     'das Herz': ['pumpt Blut durch den Körper', '@herz'],
     'die Lunge': ['holt Sauerstoff aus der Luft', '@lunge'],
     'der Magen': ['macht aus Essen einen Brei', '@magen'],
-    'die Leber': ['holt Gift aus dem Blut', '@leber'],
+    'die Leber': ['liegt rechts im Bauch und holt Gift aus dem Blut', '@leber'],
     'die Nieren': ['filtern das Blut, dabei entsteht Urin', '@nieren'],
     'der Darm': ['ist 8 bis 9 Meter lang und verdaut das Essen', '@darm'],
     'das Gehirn': ['steuert den Körper und merkt sich alles', '@gehirn'],
@@ -205,7 +205,7 @@
           'nur bis zum Bauch',
           'bis zum Hals',
           'bis zur Nase',
-          'So behältst du immer Boden unter den Füßen.'
+          'Und nur, wenn ein Erwachsener dabei ist.'
         ],
         [
           'Warum rufst du nie zum Spaß um Hilfe?',

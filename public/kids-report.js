@@ -30,7 +30,17 @@ const createKidsReport = (KIDS, { esc, limit = 500, details = 80, render } = {})
     if (text) return text[1];
     // Sachkunde: zur Quizfrage die Antwort, zum Satz, ob er stimmt
     const find = list => KIDS.sets.flatMap(s => s[list] || []).find(x => x[0] === w);
-    const fact = find('facts');
+    const fact = find('facts'),
+      steps = find('order');
+    if (steps) return steps[1].join(', ');
+    // Lücke: der ganze Satz dazu
+    const gap = KIDS.sets.flatMap(s => s.gaps || []).find(x => x.includes(`[${w}]`));
+    if (gap)
+      return gap
+        .match(/[^.]+\./g)
+        .find(x => x.includes(`[${w}]`))
+        .replace(/[[\]]/g, '')
+        .trim();
     return find('quiz')?.[1] || (fact ? (fact[1] ? 'stimmt' : 'stimmt nicht') : '');
   }
 
