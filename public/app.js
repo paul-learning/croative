@@ -113,6 +113,7 @@
     },
     ownName: () => (Store.user ? Store.user[0].toUpperCase() + Store.user.slice(1) : 'Ich')
   });
+  const report = createKidsReport(KIDS, { esc, details: Store.DETAILS, render: () => render() });
   const top = () =>
     `<header>${kids.picker()}<b class="stat" title="Tage in Folge">${ic.flame}${streak()}</b>${S.opts.hearts ? `<b class="stat" title="Herzen">${ic.heart}${hearts()}</b>` : ''}<b class="stat" title="Münzen">${ic.coin}${S.coins}</b><button id="go-mehr" data-tab="mehr" aria-label="Einstellungen">${ic.gear}</button></header>`;
   const nav = () =>
@@ -281,6 +282,14 @@
       icon: ic.user,
       view: () =>
         `<p>${Store.status === 'konto' ? (Store.user ? `Angemeldet als ${esc(Store.user)}. Dein Lernstand wird auf dem Server gespeichert und ist auf allen Geräten gleich.` : 'Wird in deinem Claude-Konto gespeichert und ist auf allen Geräten gleich.') : 'Dein Lernstand liegt gerade nur in diesem Browser. Sobald die Verbindung zu deinem Konto steht, wird er dort gesichert.'}</p>${Store.user ? '<button class="plain" id="logout" data-logout>Abmelden</button>' : ''}<div id="pw"></div><h2>Lernstand</h2><details><summary>Lernstand auf eine andere Installation mitnehmen</summary><p>Dort kopieren, hier einfügen. Vorhandener Fortschritt bleibt erhalten.</p><textarea id="code" rows="3" aria-label="Lernstand als Text"></textarea><button class="plain" id="exp" data-exp>Meinen Stand kopieren</button> <button class="plain" id="imp" data-imp>Eingefügten Stand übernehmen</button><p id="io" role="status"></p></details><button class="plain" id="reset" data-reset>${armed ? 'Wirklich alles löschen? Noch einmal tippen' : 'Von vorn beginnen'}</button>`
+    },
+    {
+      id: 'uebersicht',
+      title: 'Lernübersicht',
+      text: 'Was die Kinder spielen und wo es noch hakt',
+      icon: ic.cup,
+      admin: true,
+      view: () => report.view(S.kids)
     },
     {
       id: 'gaeste',

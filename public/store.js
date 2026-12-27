@@ -20,7 +20,28 @@ const Store = (() => {
   });
   const num = (x, d = 0) => (Number.isFinite(x) ? x : d);
   const obj = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
+  // Spielrunden eines Kindes für die Lernübersicht, älteste zuerst. t ist der Beginn und zugleich der Schlüssel:
+  // { t, s: Set, d: Sekunden, e: 1 zu Ende gespielt, 0 abgebrochen, r: [[Aufgabe, Wort oder Satz, Fehler]] }
+  // Der Lernstand geht bei jedem Speichern ganz über das Netz, deshalb behalten nur die neuesten Runden ihre Ergebnisse.
+  const ROUNDS = 500,
+    DETAILS = 80;
+  function mergeLog(...logs) {
+    const by = new Map();
+    for (const x of logs.flatMap(l => (Array.isArray(l) ? l : []))) {
+      if (!Number.isFinite(x?.t) || typeof x.s !== 'string') continue;
+      const r = (Array.isArray(x.r) ? x.r : []).filter(
+        y => Array.isArray(y) && typeof y[0] === 'string' && typeof y[1] === 'string' && Number.isFinite(y[2])
+      );
+      const neu = { t: x.t, s: x.s, d: num(x.d), e: x.e ? 1 : 0, r },
+        o = by.get(x.t);
+      // Dieselbe Runde von zwei Geräten oder vor und nach einer Pause: die weiter gespielte gilt
+      if (!o || (neu.e - o.e || neu.d - o.d || neu.r.length - o.r.length) > 0) by.set(x.t, neu);
+    }
+    const all = [...by.values()].sort((a, b) => a.t - b.t).slice(-ROUNDS);
+    return all.map((x, i) => (i < all.length - DETAILS ? { ...x, r: [] } : x));
+  }
   // Kinder: { id, name, liest, t: letzte Änderung, done: { Set: wie oft gespielt }, weg: entfernt,
+  //   log: letzte Spielrunden (siehe mergeLog), fehlt ohne Runden,
   //   en: { t: letzte Änderung, w: [[Englisch, Deutsch]] } eigene Wörter, fehlt ohne eigene }.
   // Name und Einstellung vom neueren Eintrag. Entfernte bleiben als leerer Eintrag, sonst brächte ein Gerät sie zurück.
   function mergeKids(a, b) {
@@ -35,8 +56,11 @@ const Store = (() => {
       // Eigene Wörter haben eine eigene Zeit. So löscht ein Gerät mit alter App-Version, das sie nicht kennt, sie nicht.
       const [e, f] = [o?.en, k.en].map(x => (Array.isArray(x?.w) ? x : null));
       const en = e && f ? (num(f.t) > num(e.t) ? f : e) : e || f;
+      const log = mergeLog(o?.log, k.log);
       out[k.id] =
-        o?.weg || k.weg ? { ...base, name: '', done: {}, weg: true } : { ...base, done, ...(en ? { en } : {}) };
+        o?.weg || k.weg
+          ? { ...base, name: '', done: {}, weg: true }
+          : { ...base, done, ...(en ? { en } : {}), ...(log.length ? { log } : {}) };
     }
     return Object.values(out).sort((x, y) => (x.id < y.id ? -1 : 1));
   }
@@ -100,6 +124,7 @@ const Store = (() => {
     blank,
     merge,
     same,
+    DETAILS,
     status: 'lokal',
     user: '',
     admin: false, // darf Gäste verwalten und Updates einspielen

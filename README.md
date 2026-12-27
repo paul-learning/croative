@@ -75,6 +75,8 @@ Oben links wechselst du zwischen deinem Konto und den Kindern. Angelegt werden s
 
 Kinder, die schon lesen, wählen auf ihrer Startseite zwischen Kroatisch und Englisch. Bei Englisch üben sie beide Richtungen und schreiben die Wörter selbst. Eigene Wörter trägst du unter Einstellungen, „Kinder“ ein, eins pro Zeile (`window = Fenster`). Sie liegen nur im Lernstand, ohne Aufnahme spricht sie die Stimme des Geräts.
 
+Was die Kinder gespielt haben, zeigt dir die „Lernübersicht“ im Bereich „Verwaltung“ der Einstellungen: Runden, Spielzeit, was auf Anhieb klappt und welche Wörter noch Übung brauchen. Die Kinder selbst sehen davon nichts. Ergebnisse je Wort bleiben für die letzten 80 Runden je Kind gespeichert, Zeiten für die letzten 500. Neue Spielarten brauchen dafür einen Eintrag in `SKILLS` in `public/kids-report.js`.
+
 Neue Sets kommen in `public/kids-course.js`, englische in `public/kids-english.js`. Danach wie beim Kurs Aufnahmen erzeugen und `node tools/ids.js` ausführen. Die Namen der Kinder liegen nur im Lernstand, nie im Repo.
 
 ## Sicherung
@@ -114,6 +116,7 @@ Danach `node tools/ids.js` ausführen und mit einchecken. Das merkt sich die neu
 | `public/app.js`, `art.js` | Bildschirm und Bedienung, Bilder |
 | `public/kids-course.js`, `kids-english.js`, `kids-games.js` | Inhalte für die Kinder und Aufgaben daraus bauen |
 | `public/kids.js`, `kids.css`, `kids-art.js` | Kinderbereich: Auswahl, Spiele, Aussehen, Bilder |
+| `public/kids-report.js` | Lernübersicht: Spielrunden der Kinder auswerten und anzeigen |
 | `public/updates.js`, `reminder.js`, `sw.js` | Einstellungen für Updates und Erinnerung, Anzeige der Erinnerung |
 | `public/accounts.js` | Einstellungen für Passwort und Gastzugänge |
 | `server/server.js` | Start und Adressen der Schnittstelle |
