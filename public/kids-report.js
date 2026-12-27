@@ -1,6 +1,6 @@
 // Lernübersicht der Kinder in der Verwaltung: was sie spielen, wie lange, was klappt und was noch Übung braucht.
 // Wertet kid.log aus, die Form steht in store.js. Gefüllt wird es in kids.js. Die Kinder sehen davon nichts.
-const createKidsReport = (KIDS, { esc, details, render } = {}) => {
+const createKidsReport = (KIDS, { esc, limit = 500, details = 80, render } = {}) => {
   // Was eine Aufgabe übt. Karten ansehen, Paare finden, Häuser merken und Knochen zählen sind nicht dabei:
   // Dort kann man nichts falsch machen oder es geht ums Gedächtnis.
   const SKILLS = [
@@ -82,7 +82,9 @@ const createKidsReport = (KIDS, { esc, details, render } = {}) => {
       week: { rounds: week.length, seconds: seconds(week) },
       since: kid.log?.[0]?.t,
       // Zu Ende gespielt, aber ohne Aufzeichnung: vor der Übersicht oder auf einem Gerät mit älterer App-Version
-      untracked: games.reduce((a, x) => a + x.times, 0) - log.filter(x => x.e).length,
+      // Sind die ältesten Runden schon weggefallen, lässt sich das nicht mehr sagen.
+      untracked: kid.log?.length >= limit ? 0 : games.reduce((a, x) => a + x.times, 0) - log.filter(x => x.e).length,
+      cut: kid.log?.length > details,
       played: games.filter(x => x.times || x.stopped),
       fresh: games.filter(x => !x.times && !x.stopped && x.liest === !!kid.liest && x.id !== 'own'),
       skills,
@@ -139,7 +141,9 @@ const createKidsReport = (KIDS, { esc, details, render } = {}) => {
         ? `<p class="note">${r.untracked === 1 ? 'Ein Spiel wurde' : `${r.untracked} Spiele wurden`} ohne Ergebnisse gespielt, also vor dem Update oder mit einer alten Version der App.</p>`
         : '';
     if (!r.skills.length)
-      return `<p>Noch keine Ergebnisse. In den bisherigen Runden kam keine Aufgabe zu Ende, bei der man etwas falsch machen kann.</p>${missing}`;
+      return r.cut
+        ? `<p>Keine aktuellen Ergebnisse. Behalten werden nur die der letzten ${details} Runden.</p>`
+        : `<p>Noch keine Ergebnisse. In den bisherigen Runden kam keine Aufgabe zu Ende, bei der man etwas falsch machen kann.</p>${missing}`;
     if (!r.practise.length)
       return `<p>Gerade kein Wort. Alle bisher geübten klappten zuletzt ohne Fehler.</p>${missing}`;
     const often = r.practise.filter(x => x.wrong > 1),

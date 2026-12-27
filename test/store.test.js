@@ -131,7 +131,7 @@ test('zwei schnelle Speicherungen überschreiben kein anderes Gerät', async () 
   const server = { version: 1, state: blank() };
   const stubs = {
     window: {},
-    document: { addEventListener() {} },
+    document: { addEventListener() {}, querySelector: () => null },
     addEventListener() {},
     localStorage: { getItem: () => null, setItem() {} },
     fetch: async (_, o) => {

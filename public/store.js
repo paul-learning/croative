@@ -124,8 +124,9 @@ const Store = (() => {
     blank,
     merge,
     same,
+    ROUNDS,
     DETAILS,
-    outdated: false, // auf dem Server liegt inzwischen eine neuere App als die auf dieser Seite
+    outdated: '', // Kennung der App auf dem Server, wenn sie neuer ist als die auf dieser Seite
     status: 'lokal',
     user: '',
     admin: false, // darf Gäste verwalten und Updates einspielen
@@ -214,8 +215,8 @@ const Store = (() => {
   // 2. Auf dem eigenen Server: /api/progress mit Versionsnummer, bei Konflikt zusammenführen
   const serverRemote = {
     async connect(get, cb) {
-      let version = 0,
-        app = ''; // Kennung der App beim Laden dieser Seite
+      let version = 0;
+      const app = document.querySelector('meta[name=app]')?.content; // Kennung der App auf dieser Seite, siehe static.js
       const read = async () => {
         const r = await fetch('/api/progress');
         if (r.status === 401) return location.reload();
@@ -252,8 +253,7 @@ const Store = (() => {
           if (claim(c)) return location.reload();
           const fresh = c.version !== version || !remote;
           version = Math.max(version, c.version);
-          app ||= c.app;
-          api.outdated = !!c.app && c.app !== app;
+          api.outdated = app && c.app && c.app !== app ? c.app : '';
           api.user = c.user;
           api.admin = c.admin !== false; // fehlt nur, solange beim Update noch der alte Server läuft
           api.status = 'konto';

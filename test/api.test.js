@@ -234,7 +234,7 @@ test('Spielrunden der Kinder bleiben, wenn ein Gerät mit älterer App-Version s
   const data = tempDir(t);
   const pw = createUser(data, 'ana');
   const { url } = await startServer(t, { data });
-  const { call } = await client(url, 'ana', pw);
+  const { call, cookie } = await client(url, 'ana', pw);
   const kid = (id, x) => ({ id, name: id, liest: true, t: 1, done: {}, ...x });
   const log = [{ t: 5, s: 'k1', d: 60, e: 1, r: [] }];
   const put = async (base, kids) =>
@@ -252,4 +252,6 @@ test('Spielrunden der Kinder bleiben, wenn ein Gerät mit älterer App-Version s
   );
   assert.deepEqual(body.state.kids[0].done, { k1: 1 });
   assert.match(body.app, /^[0-9a-f]{12}$/);
+  const page = await (await fetch(url + '/', { headers: { cookie } })).text();
+  assert.ok(page.includes(`<meta name="app" content="${body.app}">`), 'dieselbe Kennung steht in der Seite');
 });

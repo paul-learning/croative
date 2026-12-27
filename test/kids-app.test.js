@@ -441,13 +441,21 @@ test('nach einem Update lädt eine offene App neu, aber nicht mitten im Spiel', 
     await seen;
     await page.waitForTimeout(300);
   };
+  const old = () => page.evaluate(() => window.oldPage);
   await back();
-  assert.ok(await page.evaluate(() => window.oldPage && !document.querySelector('#kids').hidden));
+  assert.ok((await old()) && (await page.locator('#kids').isVisible()));
   await page.click('.k-quit');
-  await page.waitForTimeout(300);
-  await back().catch(() => {}); // Das Neuladen kann die Wartezeit unterbrechen
-  await page.waitForFunction(() => !window.oldPage && document.querySelector('.k-isles'));
+  // Eingetipptes bleibt, auch wenn das Feld nicht mehr ausgewählt ist
+  await page.selectOption('#who', '+');
+  await page.fill('#kid-name', 'Mia');
+  await page.evaluate(() => document.activeElement.blur());
+  await back();
+  assert.ok(await old());
+  await page.click('#go-mehr');
+  await page.evaluate(() => document.activeElement.blur());
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await page.waitForFunction(() => !window.oldPage && document.querySelector('#m-kinder'));
   await page.evaluate(() => (window.oldPage = true));
   await back();
-  assert.ok(await page.evaluate(() => window.oldPage), 'nur einmal');
+  assert.ok(await old(), 'nur einmal');
 });

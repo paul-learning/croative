@@ -113,7 +113,7 @@
     },
     ownName: () => (Store.user ? Store.user[0].toUpperCase() + Store.user.slice(1) : 'Ich')
   });
-  const report = createKidsReport(KIDS, { esc, details: Store.DETAILS, render: () => render() });
+  const report = createKidsReport(KIDS, { esc, limit: Store.ROUNDS, details: Store.DETAILS, render: () => render() });
   const top = () =>
     `<header>${kids.picker()}<b class="stat" title="Tage in Folge">${ic.flame}${streak()}</b>${S.opts.hearts ? `<b class="stat" title="Herzen">${ic.heart}${hearts()}</b>` : ''}<b class="stat" title="Münzen">${ic.coin}${S.coins}</b><button id="go-mehr" data-tab="mehr" aria-label="Einstellungen">${ic.gear}</button></header>`;
   const nav = () =>
@@ -681,6 +681,18 @@
       if (hearts() !== a) render();
     }
   }, 30e3);
+  // Nicht, solange etwas Eingetipptes noch nicht gespeichert ist, und je Version nur einmal, damit nie eine Schleife entsteht
+  function canReload() {
+    const fields = [...app.querySelectorAll('input:not([hidden],[type=checkbox]),textarea')];
+    if (fields.some(f => f.value !== f.defaultValue)) return false;
+    try {
+      if (sessionStorage.getItem('hr-neu-geladen') === Store.outdated) return false;
+      sessionStorage.setItem('hr-neu-geladen', Store.outdated);
+      return true;
+    } catch {
+      return false;
+    }
+  }
   function boot(d) {
     if (d?.sess) sess = d.sess;
     useFreezes();
@@ -704,7 +716,7 @@
         );
         if (sess || kids.busy() || typing) return;
         // Nach einem Update neu laden, sonst läuft auf einem zweiten Gerät tagelang die alte Version weiter
-        if (Store.outdated) return location.reload();
+        if (Store.outdated && canReload()) return location.reload();
         render();
       }
     );

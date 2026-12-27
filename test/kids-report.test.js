@@ -114,4 +114,13 @@ test('„Noch üben“ sagt immer, warum nichts dasteht', () => {
   const both = kid([round(1, 'e8', [['trans', 'en:cat', 1]]), round(0, 'g1', [['read', 'pas', 0]])]);
   assert.match(text(both), /Auf Englisch gibt es ein Wort zum Üben/);
   assert.match(text(kid(undefined)), /noch nichts gespielt/);
+  const many = Array.from({ length: 500 }, (_, i) => round(500 - i, i < 5 ? 'g1' : 'e8', i < 420 ? [] : fine));
+  const long = kid(many, { done: { g1: 5, e8: 900 } });
+  assert.equal(summary(long, 'en', NOW).untracked, 0, 'älteste Runden fehlen nur, weil sie weggefallen sind');
+  const { view } = createKidsReport(KIDS, { esc: String });
+  assert.ok(!view([long]).includes('ohne Ergebnisse gespielt'));
+  assert.match(
+    text(kid([round(200, 'g1', []), ...many.slice(-85).map(x => ({ ...x, s: 'g2', r: [] }))])),
+    /Keine aktuellen Ergebnisse/
+  );
 });
