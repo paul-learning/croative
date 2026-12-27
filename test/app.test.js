@@ -164,10 +164,23 @@ test('alle Ansichten und Einstellungen öffnen sich ohne Fehler', async t => {
     await page.click(button);
     await page.getByRole('heading', { level: 1, name: title }).waitFor();
   }
-  await page.getByRole('heading', { name: 'Tägliche Erinnerung' }).waitFor();
-  await page.getByText('Der Update-Dienst läuft nicht').waitFor();
+  for (const [id, text] of [
+    ['kinder', 'Name des Kindes'],
+    ['handy', 'Tägliche Erinnerung'],
+    ['konto', 'Passwort ändern'],
+    ['gaeste', 'Name des Gastes'],
+    ['version', 'Der Update-Dienst läuft nicht'],
+    ['lernen', 'Tagesziel']
+  ]) {
+    await page.click('#m-' + id);
+    await page.locator('main').getByText(text).first().waitFor();
+    await page.click('#m-back');
+  }
+  await page.click('#m-lernen');
   await page.click('#goal-60');
   await saved(x => x.opts.goal === 60);
+  await page.goBack(); // Zurück am Handy führt zur Übersicht
+  await page.click('#m-konto');
   await page.click('#logout');
   await page.waitForSelector('#p');
   assert.deepEqual(errors, []);

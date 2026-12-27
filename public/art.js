@@ -33,6 +33,16 @@ const Art = (() => {
     gear: I(
       '<path d="M4 7h9M17 7h3M4 17h3M11 17h9" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"/><circle cx="15" cy="7" r="2.500" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="17" r="2.500" fill="none" stroke="currentColor" stroke-width="2"/>'
     ),
+    face: I(
+      '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.200"/><circle cx="9" cy="10" r="1.400"/><circle cx="15" cy="10" r="1.400"/><path d="M8 14.500q4 3.500 8 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'
+    ),
+    bell: I(
+      '<path d="M12 2a2 2 0 0 0-2 2 6 6 0 0 0-4 6v5l-2 3h16l-2-3v-5a6 6 0 0 0-4-6 2 2 0 0 0-2-2zM9 19a3 3 0 0 0 6 0z"/>'
+    ),
+    user: I('<circle cx="12" cy="7.500" r="4.500"/><path d="M3 21c0-5 4-7.500 9-7.500s9 2.500 9 7.500z"/>'),
+    group: I(
+      '<circle cx="8.500" cy="8" r="4"/><path d="M1 20c0-4.500 3-6.500 7.500-6.500S16 15.500 16 20z"/><path d="M15 4.300a4 4 0 0 1 0 7.400M17.500 14c3.500.6 5.500 2.600 5.500 6h-4.500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'
+    ),
     x: I('<path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2.800" stroke-linecap="round"/>'),
     ok: I(
       '<path d="M4 13l5 5L20 6" fill="none" stroke="currentColor" stroke-width="3.200" stroke-linecap="round" stroke-linejoin="round"/>'

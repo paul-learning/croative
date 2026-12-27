@@ -2,6 +2,7 @@
 // Dieselben Dateien laufen als Claude-Artefakt und auf dem eigenen Server (server/server.js).
 const Store = (() => {
   const KEY = 'hr-progress-v1';
+  const OWNER = 'hr-konto'; // Name des Kontos, zu dem der Stand in diesem Browser gehört
   const blank = () => ({
     v: 1,
     epoch: 0,
@@ -67,8 +68,27 @@ const Store = (() => {
   const sorted = (_, x) =>
     obj(x) === x ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x;
   const same = (a, b) => JSON.stringify(a, sorted) === JSON.stringify(b, sorted);
+  // mine: Konto, dem der Stand auf dieser Seite gehört. found: Es gibt hier schon einen gespeicherten.
+  let mine = null,
+    found = false;
+  // Meldet sich im selben Browser ein anderes Konto an, etwa ein Gast, darf es den alten Stand nicht übernehmen.
+  // Liefert true, wenn der Stand auf dieser Seite fremd ist. Dann muss sie neu laden.
+  // Vor den Gastzugängen stand kein Name dabei, solche Stände gelten als die des ersten Kontos.
+  function claim({ user, admin }) {
+    const foreign = mine ? mine !== user : admin === false && found;
+    try {
+      if (localStorage.getItem(OWNER) !== user) {
+        if (foreign) localStorage.removeItem(KEY);
+        localStorage.setItem(OWNER, user);
+      }
+    } catch {}
+    if (!foreign) mine = user;
+    return foreign;
+  }
   const save = s => {
     try {
+      if (localStorage.getItem(OWNER) !== mine) return; // in einem anderen Tab ist jetzt jemand anderes angemeldet
+      found = true;
       localStorage.setItem(KEY, JSON.stringify(s));
     } catch {}
   };
@@ -82,9 +102,12 @@ const Store = (() => {
     same,
     status: 'lokal',
     user: '',
+    admin: false, // darf Gäste verwalten und Updates einspielen
     load() {
       try {
+        mine = localStorage.getItem(OWNER);
         const x = JSON.parse(localStorage.getItem(KEY));
+        found = !!x;
         return x ? merge(x, x) : blank();
       } catch {
         return blank();
@@ -112,6 +135,7 @@ const Store = (() => {
       await fetch('/api/logout', { method: 'POST' });
       try {
         localStorage.removeItem(KEY);
+        localStorage.removeItem(OWNER);
       } catch {}
       location.reload();
     }
@@ -176,12 +200,13 @@ const Store = (() => {
           const r = await fetch('/api/progress', {
             method: 'PUT',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ base: version, state: x })
+            body: JSON.stringify({ user: api.user, base: version, state: x })
           });
           if (r.ok) {
             version = (await r.json()).version;
             return;
           }
+          if (r.status === 412) return location.reload(); // ein anderes Konto ist angemeldet
           if (r.status !== 409) throw 0;
           const c = await r.json();
           version = c.version;
@@ -197,9 +222,11 @@ const Store = (() => {
         try {
           const c = await read();
           if (!c) return;
+          if (claim(c)) return location.reload();
           const fresh = c.version !== version || !remote;
           version = Math.max(version, c.version);
           api.user = c.user;
+          api.admin = c.admin !== false; // fehlt nur, solange beim Update noch der alte Server läuft
           api.status = 'konto';
           remote = write;
           if (fresh) {

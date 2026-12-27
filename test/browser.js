@@ -12,7 +12,7 @@ async function openApp(t, { init } = {}) {
     process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' }
   );
   t.after(() => browser.close());
-  const page = await browser.newPage({ viewport: { width: 390, height: 800 } });
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 800 } })).newPage();
   page.setDefaultTimeout(10e3);
   if (init) await page.addInitScript(init);
   const errors = [];
@@ -39,7 +39,7 @@ async function openApp(t, { init } = {}) {
     assert.equal((await call('PUT', '/api/progress', { base: version, state })).status, 200);
   };
   await saved(() => true); // Die App hat ihren ersten Stand angelegt.
-  return { page, errors, saved, otherDevice };
+  return { page, errors, saved, otherDevice, pw };
 }
 
 module.exports = { openApp };

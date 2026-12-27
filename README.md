@@ -41,7 +41,19 @@ Bei Nginx gehören `X-Forwarded-For $remote_addr` und `X-Forwarded-Proto $scheme
 
 Am Handy im Browser öffnen, anmelden, dann im Menü „Zum Startbildschirm hinzufügen“.
 
-Weiteres Konto oder neues Passwort: `docker compose exec croative node server/server.js user NAME`. Updates einspielen darf nur das erste Konto.
+## Passwort und Gastzugänge
+
+Dein Passwort änderst du in der App unter Einstellungen, „Konto und Lernstand“. Dieses Gerät bleibt angemeldet, alle anderen werden abgemeldet.
+
+Im Bereich „Verwaltung“ der Einstellungen, den nur das erste Konto sieht, legst du unter „Gastzugänge“ Konten mit Name und Passwort an, setzt ein neues Passwort oder entfernst sie samt Lernstand. Gäste haben einen eigenen Lernstand und eigene Kinder und sehen deine nicht. Passwörter ändern, Gäste verwalten und Updates einspielen darf nur das erste Konto, das prüft der Server.
+
+Passwort vergessen? Dann per SSH im Ordner `croative` ein neues erzeugen, der Lernstand bleibt:
+
+```sh
+docker compose exec croative node server/server.js user NAME
+```
+
+Einen unbekannten Namen legt der Befehl als neuen Gast an.
 
 ## Updaten (in der App)
 
@@ -55,7 +67,7 @@ Nicht ausführen: `docker compose down -v`. Das `-v` löscht die Volumes samt Le
 
 ## Tägliche Erinnerung
 
-Unter Einstellungen „Tägliche Erinnerung“ stellst du eine Uhrzeit ein und erlaubst einmal Benachrichtigungen. Der Server schickt sie über Web-Push, ein Firebase-Konto ist nicht nötig. Hast du an dem Tag schon geübt, bleibt es still. Das Schlüsselpaar dafür entsteht beim ersten Start und liegt nur in der Datenbank auf dem Server. Die Nachricht selbst läuft nicht über Google: Der Push ist leer, den Text holt das Handy direkt vom Server.
+Unter Einstellungen, „Erinnerung und App“ stellst du eine Uhrzeit ein und erlaubst einmal Benachrichtigungen. Der Server schickt sie über Web-Push, ein Firebase-Konto ist nicht nötig. Hast du an dem Tag schon geübt, bleibt es still. Das Schlüsselpaar dafür entsteht beim ersten Start und liegt nur in der Datenbank auf dem Server. Die Nachricht selbst läuft nicht über Google: Der Push ist leer, den Text holt das Handy direkt vom Server.
 
 ## Kinder
 
@@ -75,7 +87,7 @@ docker compose cp croative:/data/backups ./data/
 
 ## Bisherigen Lernstand mitnehmen
 
-In der alten App unter Einstellungen „Meinen Stand kopieren“, in der neuen am selben Ort einfügen und übernehmen.
+In der alten App unter Einstellungen, „Konto und Lernstand“ „Meinen Stand kopieren“, in der neuen am selben Ort einfügen und übernehmen.
 
 ## Was nicht ins Repo gehört
 
@@ -103,6 +115,7 @@ Danach `node tools/ids.js` ausführen und mit einchecken. Das merkt sich die neu
 | `public/kids-course.js`, `kids-english.js`, `kids-games.js` | Inhalte für die Kinder und Aufgaben daraus bauen |
 | `public/kids.js`, `kids.css`, `kids-art.js` | Kinderbereich: Auswahl, Spiele, Aussehen, Bilder |
 | `public/updates.js`, `reminder.js`, `sw.js` | Einstellungen für Updates und Erinnerung, Anzeige der Erinnerung |
+| `public/accounts.js` | Einstellungen für Passwort und Gastzugänge |
 | `server/server.js` | Start und Adressen der Schnittstelle |
 | `server/auth.js`, `progress.js`, `db.js`, `static.js`, `http.js` | Anmeldung, Lernstand, Datenbank samt Sicherung, Dateien, Helfer |
 | `server/reminder.js` | Tägliche Erinnerung |

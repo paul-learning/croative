@@ -45,23 +45,51 @@ function serve() {
   }
   async function progressApi(req, res, user, sub) {
     if (sub !== '') return send(res, 404, {});
-    if (req.method === 'GET') return send(res, 200, { user: user.name, ...progress.read(user.id) });
+    if (req.method === 'GET')
+      return send(res, 200, { user: user.name, admin: !!user.admin, ...progress.read(user.id) });
     if (req.method !== 'PUT') return send(res, 404, {});
     if (!isJson(req)) return send(res, 415, {});
-    return send(res, ...progress.write(user.id, await readJson(req, 2e6)));
+    const b = await readJson(req, 2e6);
+    // Ein offener Tab kann noch zu einem anderen Konto gehören als die Anmeldung. Ältere Tabs schicken keinen Namen.
+    if (b?.user && b.user !== user.name) return send(res, 412, { error: 'Es ist ein anderes Konto angemeldet.' });
+    return send(res, ...progress.write(user.id, b));
   }
   async function logoutApi(req, res, user, sub) {
     if (sub !== '' || req.method !== 'POST') return send(res, 404, {});
     return send(res, 200, { ok: true }, { 'set-cookie': auth.logout(req).cookie });
   }
-  const API = { update: updateApi, reminder: reminderApi, progress: progressApi, logout: logoutApi };
+  async function passwordApi(req, res, user, sub) {
+    if (!user.admin) return send(res, 403, { error: 'Das darf nur das erste Konto.' });
+    if (sub !== '' || req.method !== 'POST') return send(res, 404, {});
+    if (!isJson(req)) return send(res, 415, {});
+    const b = await readJson(req, 4000);
+    return send(res, ...(await auth.changePassword(req, user, b?.current, b?.password)));
+  }
+  async function guestsApi(req, res, user, sub) {
+    if (!user.admin) return send(res, 403, { error: 'Das darf nur das erste Konto.' });
+    if (sub !== '') return send(res, 404, {});
+    if (req.method === 'GET') return send(res, 200, auth.guests.list());
+    const action = { POST: 'create', PUT: 'reset', DELETE: 'remove' }[req.method];
+    if (!action) return send(res, 405, {});
+    if (!isJson(req)) return send(res, 415, {});
+    const b = await readJson(req, 4000);
+    return send(res, ...(await auth.guests[action](b?.name, b?.password)));
+  }
+  const API = {
+    update: updateApi,
+    reminder: reminderApi,
+    progress: progressApi,
+    logout: logoutApi,
+    password: passwordApi,
+    guests: guestsApi
+  };
 
   async function login(req, res) {
     if (!isJson(req)) return send(res, 415, {});
     const b = await readJson(req, 2000);
     const v = await auth.login(req, b?.name, b?.password);
     if (v.error) return send(res, v.code, { error: v.error });
-    return send(res, 200, { ok: true }, { 'set-cookie': v.cookie });
+    return send(res, 200, { ok: true, user: v.user.name, admin: !!v.user.admin }, { 'set-cookie': v.cookie });
   }
 
   async function handle(req, res) {
