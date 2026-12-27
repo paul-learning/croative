@@ -4,7 +4,6 @@ window.Accounts = (() => {
   let guests = null,
     no = false,
     loading = false,
-    root = null, // bleibt beim Neuzeichnen der Seite erhalten, damit nichts Eingetipptes verschwindet
     list = null,
     note = null;
   const el = (t, text, p = {}) =>
@@ -144,15 +143,12 @@ window.Accounts = (() => {
     return f;
   }
 
-  function build() {
+  function guestArea() {
     list = el('ul', null, { id: 'guests' });
     note = el('p', '', { id: 'guest-msg' });
     note.setAttribute('role', 'status');
-    root = el('div');
-    root.append(
-      el('h2', 'Passwort ändern'),
-      passwordForm(),
-      el('h2', 'Gastzugänge'),
+    drawList();
+    return [
       el(
         'p',
         'Gäste melden sich mit eigenem Namen und Passwort an und haben einen eigenen Lernstand. Deinen sehen sie nicht.'
@@ -160,19 +156,20 @@ window.Accounts = (() => {
       list,
       guestForm(),
       note
-    );
-    drawList();
+    ];
   }
+  const AREAS = { pw: () => [el('h2', 'Passwort ändern'), passwordForm()], gast: guestArea };
+  // Ein Bereich bleibt beim Neuzeichnen der Seite erhalten, damit nichts Eingetipptes verschwindet.
+  // Verlässt man das Untermenü, ist er weg und mit ihm getippte Passwörter.
+  const shown = {};
   function draw() {
-    const box = document.getElementById('acc');
     if (no) return;
-    if (!box) {
-      root = null; // Einstellungen verlassen: getippte Passwörter vergessen
-      return;
+    for (const [id, build] of Object.entries(AREAS)) {
+      const box = document.getElementById(id);
+      if (!box) delete shown[id];
+      else if (!guests) return void load();
+      else box.replaceChildren(...(shown[id] ||= build()));
     }
-    if (!guests) return void load();
-    if (!root) build();
-    box.replaceChildren(root);
   }
   async function load() {
     if (loading) return;

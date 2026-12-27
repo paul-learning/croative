@@ -169,7 +169,7 @@ const createKids = app => {
     // Beim Neuzeichnen behalten, was schon eingetippt ist
     const typed = $('#kid-name')?.value || '',
       checked = $('#kid-reads')?.checked;
-    return `<h2 id="kinder">Kinder</h2><p>Eigene Spiele ohne Punkte, Serie und Erinnerung. Oben links wechselst du zwischen dir und den Kindern.</p>${list()
+    return `<p>Eigene Spiele ohne Punkte, Serie und Erinnerung. Oben links wechselst du zwischen dir und den Kindern.</p>${list()
       .map(k => {
         const own = sets(k),
           n = own.filter(s => k.done?.[s.id]).length;
@@ -680,8 +680,7 @@ const createKids = app => {
     if (el.id === 'who') {
       const manage = el.value === '+';
       choose(manage ? null : el.value);
-      app.go(manage ? 'mehr' : 'lernen');
-      if (manage) $('#kinder').scrollIntoView();
+      app.go(manage ? 'mehr/kinder' : 'lernen');
     } else if (el.dataset.kidReads) {
       change(el.dataset.kidReads, { liest: el.checked });
       app.render();

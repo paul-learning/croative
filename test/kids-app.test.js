@@ -176,13 +176,17 @@ test('wechseln, neu laden, zurück zum eigenen Konto, entfernen', async t => {
   await page.selectOption('#who', { label: 'Ana' });
   await page.locator('#weiter').waitFor();
   await page.click('#go-mehr');
+  await page.click('#m-kinder');
   await page.locator('[data-kid-reads]').uncheck();
   await saved(s => s.kids[0].liest === false);
   // „Von vorn beginnen“ betrifft nur den eigenen Lernstand
+  await page.click('#m-back');
+  await page.click('#m-konto');
   await page.click('#reset');
   await page.click('#reset');
   await saved(s => s.epoch === 1 && s.kids[0].name === '<b>Lea');
   await page.click('#go-mehr');
+  await page.click('#m-kinder');
   await page.click('[data-kid=remove]');
   await page.click('[data-kid=remove]');
   const s = await saved(x => x.kids[0].weg);

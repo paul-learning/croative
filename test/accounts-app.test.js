@@ -11,9 +11,15 @@ async function signIn(page, name, password) {
 }
 const message = (page, id, text) => page.locator(id).filter({ hasText: text }).waitFor();
 
+// Öffnet ein Untermenü der Einstellungen
+async function menu(page, id) {
+  await page.click('#go-mehr');
+  await page.click('#m-' + id);
+}
+
 test('Passwort ändern, Gast anlegen, als Gast anmelden, Gast entfernen', async t => {
   const { page, errors, pw } = await openApp(t);
-  await page.click('#go-mehr');
+  await menu(page, 'konto');
   await page.fill('#pw-old', pw);
   await page.fill('#pw-new', 'neues-passwort');
   await page.fill('#pw-again', 'vertippt-passwort');
@@ -23,8 +29,9 @@ test('Passwort ändern, Gast anlegen, als Gast anmelden, Gast entfernen', async 
   await page.click('#pw-go');
   await message(page, '#pw-msg', 'Gespeichert');
 
+  await menu(page, 'gaeste');
   await page.fill('#guest-name', 'Luka');
-  await page.click('#o-sound'); // zeichnet die Seite neu
+  await page.evaluate(() => window.dispatchEvent(new Event('hashchange'))); // zeichnet die Seite neu
   assert.equal(await page.inputValue('#guest-name'), 'Luka', 'Getipptes bleibt');
   await page.fill('#guest-pw', 'gast-passwort');
   await page.click('#guest-go');
@@ -35,16 +42,23 @@ test('Passwort ändern, Gast anlegen, als Gast anmelden, Gast entfernen', async 
   await page.click('#guests form button');
   await message(page, '#guest-msg', 'Neues Passwort für');
 
+  await menu(page, 'konto');
   await page.click('#logout');
   await signIn(page, 'luka', 'zweites-passwort');
-  await page.click('#go-mehr');
   await page.getByText('Angemeldet als luka').waitFor();
   await page.waitForLoadState('networkidle');
-  assert.equal(await page.locator('#acc').innerHTML(), '', 'Gäste sehen die Verwaltung nicht');
+  assert.equal(await page.locator('#pw').innerHTML(), '', 'Gäste ändern kein Passwort');
+  await page.click('#m-back');
+  await page.locator('#m-konto').waitFor();
+  assert.equal(await page.locator('#m-gaeste, #m-version').count(), 0, 'Gäste sehen die Verwaltung nicht');
+  await page.evaluate(() => (location.hash = 'mehr/gaeste'));
+  await page.waitForTimeout(200);
+  assert.equal(await page.locator('#gast').count(), 0, 'auch nicht über die Adresse');
 
+  await menu(page, 'konto');
   await page.click('#logout');
   await signIn(page, 'ana', 'neues-passwort');
-  await page.click('#go-mehr');
+  await menu(page, 'gaeste');
   const remove = page.locator('#guests li button').nth(1);
   await remove.click();
   await remove.click();
@@ -56,10 +70,11 @@ test('Passwort ändern, Gast anlegen, als Gast anmelden, Gast entfernen', async 
 for (const known of [true, false])
   test(`Gast übernimmt keinen Stand, der noch im Browser liegt (Besitzer ${known ? 'bekannt' : 'unbekannt'})`, async t => {
     const { page, saved } = await openApp(t);
-    await page.click('#go-mehr');
+    await menu(page, 'kinder');
     await page.fill('#kid-name', 'Mia');
     await page.click('#kid-form button');
     await saved(s => s.kids.length);
+    await menu(page, 'gaeste');
     await page.fill('#guest-name', 'luka');
     await page.fill('#guest-pw', 'gast-passwort');
     await page.click('#guest-go');
@@ -81,21 +96,25 @@ for (const known of [true, false])
 
 test('zweiter offener Tab gibt seinen Stand nicht an den Gast weiter', async t => {
   const { page, saved } = await openApp(t);
-  await page.click('#go-mehr');
+  await menu(page, 'kinder');
   await page.fill('#kid-name', 'Mia');
   await page.click('#kid-form button');
   await saved(s => s.kids.length);
+  await menu(page, 'gaeste');
   await page.fill('#guest-name', 'luka');
   await page.fill('#guest-pw', 'gast-passwort');
   await page.click('#guest-go');
   await message(page, '#guest-msg', 'Angelegt');
+  await menu(page, 'konto');
   const other = await page.context().newPage();
   await other.goto(page.url());
   await other.getByText('Angemeldet als ana').waitFor();
+  await menu(other, 'lernen');
   await page.click('#logout');
   await signIn(page, 'luka', 'gast-passwort');
   await page.getByText('Angemeldet als luka').waitFor();
   await other.click('#goal-60'); // speichert, obwohl inzwischen der Gast angemeldet ist
+  await menu(other, 'konto');
   await other.getByText('Angemeldet als luka').waitFor();
   const guest = await other.evaluate(async () => ({
     server: await (await fetch('/api/progress')).json(),

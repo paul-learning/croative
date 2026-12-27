@@ -11,10 +11,11 @@
   const { WORDS, norm, pick, build, judge, repeat, dueWords } = createExercises(COURSE);
 
   // ---------- Zustand ----------
-  // S: Lernstand (store.js), sess: laufende Runde, tab: Ansicht, open: Etappe mit offenen Tipps
+  // S: Lernstand (store.js), sess: laufende Runde, tab: Ansicht, sub: Untermenü der Einstellungen, open: Etappe mit offenen Tipps
   let S = Store.load(),
     sess = null,
     tab = 'lernen',
+    sub = '',
     open = null,
     armed = false; // „Von vorn beginnen“ wurde einmal angetippt
   // Die Regeln aus logic.js für den Lernstand von jetzt
@@ -228,7 +229,30 @@
     }).join('')}</div></div></section>`;
     },
     mehr() {
-      return `<section class="page"><div class="in"><h1>Einstellungen</h1><h2>Tagesziel</h2><div class="seg">${[
+      const page = sub && MENU.find(m => m.id === sub && visible(m));
+      const row = m =>
+        `<button class="row" id="m-${m.id}" data-tab="mehr/${m.id}">${m.icon}<span><b>${m.title}</b>${m.text}</span></button>`;
+      const own = MENU.filter(m => m.admin && visible(m));
+      return `<section class="page"><div class="in">${
+        page
+          ? `<button class="plain" id="m-back" data-tab="mehr"><span aria-hidden="true">‹</span> Einstellungen</button><h1>${page.title}</h1>${page.view()}`
+          : `<h1>Einstellungen</h1>${MENU.filter(m => !m.admin)
+              .map(row)
+              .join(
+                ''
+              )}${own.length ? `<h2>Verwaltung</h2><p class="note">Diesen Bereich siehst nur du als Admin.</p>${own.map(row).join('')}` : ''}`
+      }</div></section>`;
+    }
+  };
+  // Untermenüs der Einstellungen, erreichbar als #mehr/ID. admin: nur für das erste Konto.
+  // Leere Kästen mit id füllen updates.js, reminder.js und accounts.js. Die Rechte prüft der Server.
+  const MENU = [
+    {
+      id: 'lernen',
+      title: 'Lernen',
+      text: 'Tagesziel, Herzen und Töne',
+      icon: ic.star,
+      view: () => `<h2>Tagesziel</h2><div class="seg">${[
         [15, 'Entspannt'],
         [30, 'Normal'],
         [60, 'Ehrgeizig']
@@ -239,11 +263,42 @@
         )
         .join('')}</div>
     <h2>Spiel</h2><label class="sw">Herzen: Fehler kosten ein Leben<input type="checkbox" id="o-hearts" data-opt="hearts" ${S.opts.hearts ? 'checked' : ''}></label><label class="sw">Töne bei richtig und falsch<input type="checkbox" id="o-sound" data-opt="sound" ${S.opts.sound ? 'checked' : ''}></label>
-    ${kids.settings()}
-    <h2>Lernstand</h2><p>${Store.status === 'konto' ? (Store.user ? `Angemeldet als ${esc(Store.user)}. Wird auf deinem Server gespeichert und ist auf allen Geräten gleich.` : 'Wird in deinem Claude-Konto gespeichert und ist auf allen Geräten gleich.') : 'Liegt gerade nur in diesem Browser. Sobald die Verbindung zu deinem Konto steht, wird er dort gesichert.'}</p><details><summary>Lernstand auf eine andere Installation mitnehmen</summary><p>Dort kopieren, hier einfügen. Vorhandener Fortschritt bleibt erhalten.</p><textarea id="code" rows="3" aria-label="Lernstand als Text"></textarea><button class="plain" id="exp" data-exp>Meinen Stand kopieren</button> <button class="plain" id="imp" data-imp>Eingefügten Stand übernehmen</button><p id="io" role="status"></p></details>${Store.user ? '<button class="plain" id="logout" data-logout>Abmelden</button> ' : ''}<button class="plain" id="reset" data-reset>${armed ? 'Wirklich alles löschen? Noch einmal tippen' : 'Von vorn beginnen'}</button>
-    <div id="acc"></div><div id="rem"></div><div id="inst"></div><div id="upd"></div><h2>Über die Stimmen</h2><p>Alle Aufnahmen sind mit Supertonic 3 (Supertone Inc.) künstlich erzeugt und können kleine Betonungsfehler haben. Im Zweifel hat die Familie recht.</p></div></section>`;
+    <h2>Über die Stimmen</h2><p>Alle Aufnahmen sind mit Supertonic 3 (Supertone Inc.) künstlich erzeugt und können kleine Betonungsfehler haben. Im Zweifel hat die Familie recht.</p>`
+    },
+    { id: 'kinder', title: 'Kinder', text: 'Anlegen und eigene Wörter', icon: ic.face, view: () => kids.settings() },
+    {
+      id: 'handy',
+      title: 'Erinnerung und App',
+      text: 'Tägliche Nachricht, Symbol auf dem Handy',
+      icon: ic.bell,
+      view: () => '<div id="rem"></div><div id="inst"></div>'
+    },
+    {
+      id: 'konto',
+      title: 'Konto und Lernstand',
+      text: 'Anmeldung, mitnehmen, von vorn beginnen',
+      icon: ic.user,
+      view: () =>
+        `<p>${Store.status === 'konto' ? (Store.user ? `Angemeldet als ${esc(Store.user)}. Dein Lernstand wird auf dem Server gespeichert und ist auf allen Geräten gleich.` : 'Wird in deinem Claude-Konto gespeichert und ist auf allen Geräten gleich.') : 'Dein Lernstand liegt gerade nur in diesem Browser. Sobald die Verbindung zu deinem Konto steht, wird er dort gesichert.'}</p>${Store.user ? '<button class="plain" id="logout" data-logout>Abmelden</button>' : ''}<div id="pw"></div><h2>Lernstand</h2><details><summary>Lernstand auf eine andere Installation mitnehmen</summary><p>Dort kopieren, hier einfügen. Vorhandener Fortschritt bleibt erhalten.</p><textarea id="code" rows="3" aria-label="Lernstand als Text"></textarea><button class="plain" id="exp" data-exp>Meinen Stand kopieren</button> <button class="plain" id="imp" data-imp>Eingefügten Stand übernehmen</button><p id="io" role="status"></p></details><button class="plain" id="reset" data-reset>${armed ? 'Wirklich alles löschen? Noch einmal tippen' : 'Von vorn beginnen'}</button>`
+    },
+    {
+      id: 'gaeste',
+      title: 'Gastzugänge',
+      text: 'Anlegen, neues Passwort, entfernen',
+      icon: ic.group,
+      admin: true,
+      view: () => '<div id="gast"></div>'
+    },
+    {
+      id: 'version',
+      title: 'Version',
+      text: 'Nach Updates suchen und einspielen',
+      icon: ic.loop,
+      admin: true,
+      view: () => '<div id="upd"></div>'
     }
-  };
+  ];
+  const visible = m => !m.admin || Store.admin;
   function render() {
     if (kids.kid()) return void (app.innerHTML = kids.home());
     app.innerHTML = top() + `<main>${V[tab]()}</main>` + nav();
@@ -253,7 +308,9 @@
     window.Accounts?.draw();
   }
   function go(t, keep) {
-    tab = V[t] && t !== 'unit' ? t : 'lernen';
+    const [main, page] = t.split('/');
+    tab = V[main] && main !== 'unit' ? main : 'lernen';
+    sub = page;
     armed = false;
     kids.disarm();
     render();
@@ -635,7 +692,7 @@
         if (
           !sess &&
           !kids.busy() &&
-          !document.activeElement?.matches('#code,#upd-pw,#acc *,#rem-time,#kid-name,#who,[data-kid-own]')
+          !document.activeElement?.matches('#code,#upd-pw,#pw *,#gast *,#rem-time,#kid-name,#who,[data-kid-own]')
         )
           render();
       }

@@ -101,6 +101,7 @@ const Store = (() => {
     same,
     status: 'lokal',
     user: '',
+    admin: false, // darf Gäste verwalten und Updates einspielen
     load() {
       try {
         mine = localStorage.getItem(OWNER);
@@ -224,6 +225,7 @@ const Store = (() => {
           const fresh = c.version !== version || !remote;
           version = Math.max(version, c.version);
           api.user = c.user;
+          api.admin = c.admin !== false; // fehlt nur, solange beim Update noch der alte Server läuft
           api.status = 'konto';
           remote = write;
           if (fresh) {
