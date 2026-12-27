@@ -259,9 +259,9 @@ const createKids = app => {
     s.bad = (s.bad || 0) + 1;
   }
   // Merkt sich für die Lernübersicht, ob w auf Anhieb richtig war. Das Kind bekommt davon nichts zu sehen.
-  function grade(s, w) {
+  function grade(s, w, bad = s.bad || 0) {
     const heard = s.listen || (s.t === 'basket' && !s.read);
-    g.res.push([heard ? 'ear' : s.k, english(w) ? 'en:' + plain(w) : w, s.bad || 0]);
+    g.res.push([heard ? 'ear' : s.k, english(w) ? 'en:' + plain(w) : w, bad]);
     s.bad = 0;
   }
   function miss(x) {
@@ -433,6 +433,8 @@ const createKids = app => {
           return speak(w, ...GAMES.basket.ask(s));
         }
         s.misses = 0;
+        // Welches Wort beim Fehlgriff gemeint war, steht nur fest, wenn bloß noch eins fehlt
+        if (s.bad && s.want.length - s.in.length > 1) grade(s, '');
         grade(s, w);
         s.in.push(w);
         if (s.in.length === s.want.length) return hit(w, w);
@@ -497,11 +499,16 @@ const createKids = app => {
       }
     },
     look: {
-      item: s => s.say,
       ask: s => (s.listen || s.hit ? s.say : ''),
       view: s =>
         `${s.listen ? ear() : ''}${s.listen && !s.hit ? '' : `<p class="k-text">${hr(s.say)}</p>`}<div class="k-grid ${s.misses > 1 && !s.hit ? 'tipp' : ''}">${s.opts.map(([c, w], i) => opt(s, String(i), coloured(c, w), `${KIDS.words[w][0]}, ${KIDS.words[c][0]}`).replace('k-card', i === s.a ? 'k-card a' : 'k-card')).join('')}</div>`,
-      tap: (s, x) => (+x === s.a ? hit(x, s.say) : miss(x))
+      tap(s, x) {
+        if (+x !== s.a) return miss(x);
+        // Farbe und Kleid einzeln: Ein Fehlversuch zählt nur für das, was daran falsch war
+        for (const part of [0, 1])
+          grade(s, s.opts[s.a][part], (s.out || []).filter(o => s.opts[o][part] !== s.opts[s.a][part]).length);
+        hit(x, s.say);
+      }
     },
     wardrobe: {
       own: () => true,

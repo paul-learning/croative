@@ -114,7 +114,7 @@ for (const [name, reads, ids, lang] of [
         SKILLS.some(([, kinds]) => kinds.includes(k)),
         k
       );
-      assert.ok(w || k === 'monster', k);
+      assert.ok(w || ['monster', 'basket', 'ear'].includes(k), k);
     }
     assert.ok(log.some(x => x.r.some(r => r[2])) && log.some(x => x.r.some(r => !r[2])));
     for (const k of ['days', 'done', 'srs', 'badges', 'coins', 'hearts', 'freezes', 'frozen'])
@@ -376,4 +376,50 @@ test('Handy weglegen sichert die laufende Runde, danach geht sie als dieselbe we
   const { log } = (await saved(s => s.kids[0].log[0].e)).kids[0];
   assert.equal(log.length, 1);
   assert.ok(log[0].t === half.t && log[0].d < 300, JSON.stringify(log[0]));
+});
+
+test('Fehler landen beim richtigen Wort: Farbe und Kleid einzeln, im Korb nur, wenn es eindeutig ist', async t => {
+  const { page, saved } = await openApp(t, { init: hurry });
+  await addKid(page, 'Lea', true);
+  await page.selectOption('#who', { label: 'Lea' });
+  await page.getByRole('button', { name: 'Englisch' }).click();
+  await page.click('[data-kid=play][data-x=e6]');
+  // Erst das richtige Kleid in der falschen Farbe, dann richtig. Beschriftung: „Rock, rot“
+  await page.locator('.k-card.a').waitFor();
+  const [wear, colour] = (await page.locator('.k-card.a').getAttribute('aria-label')).split(', ');
+  await page.locator(`.k-card:not(.a)[aria-label^="${wear}, "]`).click();
+  await page.click('.k-card.a');
+  await page.click('.k-quit');
+  const look = (await saved(s => s.kids[0].log?.length === 1)).kids[0].log[0].r;
+  assert.deepEqual(
+    look.map(([, w, bad]) => [KIDS.words[w][0], bad]),
+    [
+      [colour, 1],
+      [wear, 0]
+    ]
+  );
+
+  await page.getByRole('button', { name: 'Kroatisch' }).click();
+  await page.click('[data-kid=play][data-x=g5]');
+  while (!(await page.locator('.g-basket').count())) {
+    await page.evaluate(step, { wrong: false });
+    await page.waitForTimeout(15);
+  }
+  const wrong = page.locator('button.k-card:not(.a)').first();
+  await wrong.click();
+  for (let i = 0; i < 3; i++) await page.locator('button.k-card.a').first().click();
+  await wrong.click();
+  await page.locator('button.k-card.a').click();
+  await page.click('.k-quit');
+  const { r } = (await saved(s => s.kids[0].log?.length === 2)).kids[0].log[1];
+  assert.deepEqual(
+    r.map(([k, w, bad]) => [k, !!w, bad]),
+    [
+      ['basket', false, 1],
+      ['basket', true, 0],
+      ['basket', true, 0],
+      ['basket', true, 0],
+      ['basket', true, 1]
+    ]
+  );
 });

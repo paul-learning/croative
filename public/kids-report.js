@@ -162,7 +162,7 @@ const createKidsReport = (KIDS, { esc, details, render } = {}) => {
                 `<div class="quest"><span>${esc(s.name)}<b>${s.ok} von ${s.n}</b></span><span class="bar"><i style="width:${(s.ok / s.n) * 100}%"></i></span></div>`
             )
             .join('')}
-    <h2>Noch üben</h2>${r.practise.length ? `<p class="note">Bei den letzten zwei Malen war ein Fehler dabei.</p>${more(r.practise.map(word), 10, 'zum Üben')}` : '<p>Gerade nichts, alles lief zuletzt ohne Fehler.</p>'}
+    <h2>Noch üben</h2>${r.practise.length ? `<p class="note">Bei den letzten zwei Malen war ein Fehler dabei.</p>${more(r.practise.map(word), 10, 'zum Üben')}` : '<p>Gerade kein Wort. Alle bisher geübten klappten zuletzt ohne Fehler.</p>'}
     <h2>Sitzt schon</h2>${r.solid.length ? `<p class="note">Zuletzt zweimal nacheinander ohne Fehler.</p>${more(r.solid.map(word), 10, 'sitzen')}` : '<p>Noch nichts. Dafür muss ein Wort zweimal nacheinander ohne Fehler klappen.</p>'}`
         : ''
     }
