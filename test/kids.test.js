@@ -4,14 +4,17 @@ const assert = require('node:assert');
 const kurs = require('../tools/kurs.js');
 
 const { KIDS, KidsArt, createKidsGames } = kurs(
-  ['kids-course.js', 'kids-english.js', 'kids-games.js', 'kids-art.js'],
+  ['kids-course.js', 'kids-english.js', 'kids-science.js', 'kids-games.js', 'kids-art.js'],
   ['KIDS', 'KidsArt', 'createKidsGames']
 );
-const { build, spoken, letters, written, hint } = createKidsGames(KIDS);
+const { build, spoken, letters, written, hint, wrongArticle } = createKidsGames(KIDS);
 
-test('je fünf kroatische Sets mit und ohne Lesen, neun englische, jede Anleitung ist da', () => {
+test('je fünf kroatische Sets mit und ohne Lesen, neun englische, acht zu Sachkunde, jede Anleitung ist da', () => {
   const count = (liest, lang) => KIDS.sets.filter(s => s.liest === liest && s.lang === lang).length;
-  assert.deepEqual([count(true), count(false), count(true, 'en'), count(false, 'en')], [5, 5, 9, 0]);
+  assert.deepEqual(
+    [count(true), count(false), count(true, 'en'), count(false, 'en'), count(true, 'sk')],
+    [5, 5, 9, 0, 8]
+  );
   for (const s of KIDS.sets) for (const [k] of s.spiele) assert.ok(KIDS.help[k][s.liest ? 1 : 0], `${s.id} ${k}`);
 });
 
@@ -31,6 +34,16 @@ test('jede Aufgabe hat genau eine Lösung', () => {
           assert.equal(new Set(s.opts.map(String)).size, 4, info);
           assert.equal(KIDS.english.phrase(...s.opts[s.a]), s.say, info);
         }
+        if (s.t === 'quiz') {
+          assert.equal(new Set(s.opts).size, s.opts.length, info);
+          assert.equal(s.opts.filter(x => x === s.a).length, 1, info);
+          if (s.word) assert.ok(s.word[s.at], info);
+        }
+        if (['gaps', 'order'].includes(s.t)) {
+          assert.equal(new Set(s.tiles).size, s.tiles.length, info);
+          const right = s.t === 'order' ? s.parts : s.parts.filter((_, i) => i % 2);
+          assert.deepEqual([...s.tiles].sort(), [...right].sort(), info);
+        }
         if (s.t === 'write') assert.ok(KIDS.words[s.word] && written(s.word, s.word), info);
         if (s.t === 'monster') assert.equal(new Set(s.opts.map(o => JSON.stringify(o))).size, 3, info);
         if (s.t === 'basket') assert.ok(s.want.every(w => s.items.includes(w)) && s.items.length === 6, info);
@@ -41,7 +54,7 @@ test('jede Aufgabe hat genau eine Lösung', () => {
           for (const p of s.parts) assert.ok(free.splice(free.indexOf(p), 1)[0] === p, info);
         }
         for (const w of [...(s.w || []), ...(s.opts || []), s.pic && s.t === 'build' ? s.pic : null])
-          if (typeof w === 'string') assert.ok(KIDS.words[w], info);
+          if (typeof w === 'string' && s.t !== 'quiz') assert.ok(KIDS.words[w], info);
       }
 });
 
@@ -65,6 +78,10 @@ test('Schreiben: Groß und klein, Artikel und Bindestrich sind egal, Tippfehler 
   for (const x of ['gitar', 'a', '', 'guitars', 'an guitar']) assert.ok(!written('en:a guitar', x), x);
   assert.ok(written('en:pyjama', 'pyjamas') && written('en:skirt', 'a skirt') && written("en:don't", 'dont'));
   assert.ok(!written('en:trousers', 'a trousers'));
+  for (const x of ['die Nieren', 'nieren', ' Die  Nieren ']) assert.ok(written('de:die Nieren', x), x);
+  for (const x of ['Niren', 'der Nieren', 'die', '']) assert.ok(!written('de:die Nieren', x), x);
+  assert.ok(wrongArticle('de:das Herz', 'die Herz') && !wrongArticle('de:das Herz', 'die Hertz'));
+  assert.equal(hint('de:der Dünndarm', 'Dündam').join(''), 'Dün_____');
   assert.equal(hint('en:T-shirt', 'tsh').join(''), 'T-sh___');
   assert.equal(hint('en:yellow', 'yelow').join(''), 'yel___');
   assert.equal(hint('en:ice cream', 'x').join(''), '___ _____');

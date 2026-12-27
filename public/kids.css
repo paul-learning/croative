@@ -67,7 +67,7 @@
 /* Schluss */
 #kids>.k-end{background:var(--sea);color:#fff;text-align:center;position:relative}.k-end .dog{width:210px;margin:0 auto 16px;animation:hop .6s 6}@keyframes hop{50%{transform:translateY(-22px)}}.k-two{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:20px}.k-two .cta{margin:0;display:flex;align-items:center;justify-content:center;gap:10px}.k-two .cta:has(.i:only-child){min-height:84px}.k-two .i:only-child{width:44px;height:44px}
 /* Englisch */
-.k-lang{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#ffffff2e;border-radius:18px;padding:5px;margin:-6px 0 24px}.k-lang button{min-height:46px;border-radius:14px;color:#fff;font:700 18px "Baloo 2",Figtree,sans-serif}.k-lang [aria-pressed]{background:var(--sun);color:#12303d}
+.k-lang{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;background:#ffffff2e;border-radius:18px;padding:5px;margin:-6px 0 24px}.k-lang button{min-height:46px;padding:0 4px;border-radius:14px;color:#fff;font:700 17px "Baloo 2",Figtree,sans-serif}.k-lang [aria-pressed]{background:var(--sun);color:#12303d}
 .k-dig{font:800 64px/1 "Baloo 2",Figtree,sans-serif}.k-pic .k-dig{font-size:96px}.memo .k-dig{font-size:52px}
 .k-word{font:700 19px/1.2 "Baloo 2",Figtree,sans-serif;overflow-wrap:anywhere;text-align:center}.k-pic .k-word{font-size:34px}
 .k-ask{font:700 24px/1.2 "Baloo 2",Figtree,sans-serif;text-align:center;margin:4px 0 16px}
@@ -76,6 +76,21 @@
 .g-write .k-pic{--e:76px;min-height:84px}.g-write .k-pic svg{height:84px}.g-write .k-dig{font-size:76px}
 .k-write input{display:block;width:100%;height:60px;margin-bottom:16px;padding:0 16px;font:700 26px "Baloo 2",Figtree,sans-serif;text-align:center;border:3px solid var(--line);border-radius:18px;background:var(--bg);color:var(--ink)}
 .k-hint{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;font:700 26px/1.2 "Baloo 2",Figtree,sans-serif}.k-hint span{min-width:16px;text-align:center}
+/* Sachkunde */
+.k-card b[lang=de]{hyphens:auto;overflow-wrap:anywhere}
+.k-icon svg{height:56px;max-width:64px;vertical-align:middle}
+.k-grid.lang{grid-template-columns:1fr}.lang .k-card{min-height:64px;padding:8px 14px}
+.k-why{margin:16px 0 0;padding:12px 16px;border-radius:16px;background:var(--good);font-size:18px;line-height:1.35;text-align:center}
+.k-slots .neu{animation:pop .6s;color:light-dark(#2b7a1f,#9be08a)}.g-quiz .k-slots{gap:4px;margin:0 0 18px}.g-quiz .k-slots span{min-width:26px;height:40px;font-size:24px;line-height:40px}
+.k-gaps{font-size:22px;line-height:1.75;margin-bottom:24px}.k-gaps u{display:inline-block;min-width:104px;padding:0 6px;border-bottom:4px solid var(--line);text-decoration:none;text-align:center;font-weight:700;line-height:1.35;color:light-dark(#2b7a1f,#9be08a)}.k-gaps .now{border-color:var(--sun);background:var(--card);border-radius:8px 8px 0 0}
+.g-gaps .k-tiles button,.g-order .k-tiles button{font-size:20px}
+.k-steps{list-style:none;counter-reset:n;margin:0 auto 24px;padding:0;max-width:300px;display:grid;gap:8px}.k-steps li{counter-increment:n;display:flex;align-items:center;gap:12px;min-height:48px;padding:4px 14px;border:3px dashed var(--line);border-radius:16px;font:700 20px/1.2 "Baloo 2",Figtree,sans-serif}.k-steps li::before{content:counter(n);color:var(--mute)}.k-steps .ok{border:3px solid #4c9f3d;background:var(--good)}
+.k-organ{display:flex;align-items:center;justify-content:center;gap:12px;min-height:64px;margin-bottom:6px;font-size:22px}.k-organ svg:not(.i){height:60px}.k-organ .k-ear{width:48px;height:44px;border-radius:14px;margin:0;box-shadow:0 4px 0 #0a5f7c}.k-organ .k-ear .i{width:26px;height:26px}
+.k-body{max-width:min(100%,max(46vh,270px))}.k-body button{width:46px;height:46px}
+.k-heart{display:block;width:210px;margin:0 auto 14px;transition:transform .15s}.k-heart svg{display:block;width:100%}.k-heart.zu{transform:scale(.84)}.g-pump .k-ask{min-height:58px}
+.k-flow{display:flex;justify-content:center;gap:8px}.k-flow i{width:22px;height:22px;border-radius:50% 50% 50% 4px;transform:rotate(135deg);background:var(--line)}.k-flow .on{background:var(--red)}
+.move{transform-box:view-box;animation:2.4s ease-in-out infinite alternate}.kreis{transform-origin:50% 60%;animation-name:kreis}.klapp{transform-origin:32% 50%;animation-name:klapp}.kipp{transform-origin:50% 90%;animation-name:kipp}
+@keyframes kreis{0%{transform:rotate(-40deg)}50%{transform:rotate(0) scaleY(.8)}100%{transform:rotate(40deg)}}@keyframes klapp{to{transform:rotate(80deg)}}@keyframes kipp{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}
 /* Lernübersicht in der Verwaltung */
 .r-pick{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.r-pick button{flex:1 1 40%;min-height:46px;padding:4px 14px;border:2px solid var(--line);border-radius:14px;font-weight:600;overflow-wrap:anywhere}.r-pick [aria-pressed=true]{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
 .r-sum{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0 12px}.r-sum div{background:var(--card);border-radius:16px;padding:14px 16px}.r-sum dt{font-weight:600;color:var(--mute)}.r-sum dd{margin:0}.r-sum dt+dd{font:700 24px/1.25 "Baloo 2",Figtree,sans-serif}
