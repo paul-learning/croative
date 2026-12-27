@@ -56,33 +56,33 @@ const createKidsReport = (KIDS, { esc, details, render } = {}) => {
       ...rate(results.filter(r => skillOf(r[0]) === i))
     })).filter(s => s.n);
 
-    // Je Wort und Fähigkeit zählen die letzten beiden Male: zweimal ohne Fehler sitzt, ein Fehler heißt üben.
+    // Je Wort und Fähigkeit: zweimal nacheinander ohne Fehler sitzt, sonst ist es nach einem Fehler zum Üben.
+    // wrong und n zeigen, wie oft bei den letzten fünf Malen ein Fehler dabei war.
     const words = new Map();
     for (const [k, w, bad] of results) {
       if (!w) continue;
       const by = words.get(w) || words.set(w, new Map()).get(w);
-      by.set(skillOf(k), [...(by.get(skillOf(k)) || []), bad]);
+      by.set(skillOf(k), [...(by.get(skillOf(k)) || []), bad > 0]);
     }
     const practise = [],
       solid = [];
     for (const [w, by] of words) {
-      const last = [...by].map(([skill, bads]) => [skill, bads.slice(-2)]);
-      const weak = last.filter(([, two]) => two.some(Boolean));
+      const weak = [...by]
+        .filter(([, all]) => all.slice(-2).some(Boolean))
+        .map(([i, all]) => [skillName(i, lang), all.slice(-5)])
+        .map(([name, last]) => ({ name, wrong: last.filter(Boolean).length, n: last.length }));
       const word = { w: plain(w), de: german(kid, w) };
-      if (weak.length)
-        practise.push({
-          ...word,
-          skills: weak.map(([i]) => skillName(i, lang)),
-          bad: weak.flatMap(([, two]) => two).reduce((a, b) => a + b, 0)
-        });
-      else if (last.some(([, two]) => two.length > 1)) solid.push(word);
+      if (weak.length) practise.push({ ...word, skills: weak, wrong: weak.reduce((a, x) => a + x.wrong, 0) });
+      else if ([...by.values()].some(all => all.length > 1)) solid.push(word);
     }
-    practise.sort((a, b) => b.bad - a.bad);
+    practise.sort((a, b) => b.wrong - a.wrong);
     return {
       rounds: log.length,
       seconds: seconds(log),
       week: { rounds: week.length, seconds: seconds(week) },
       since: kid.log?.[0]?.t,
+      // Zu Ende gespielt, aber ohne Aufzeichnung: vor der Übersicht oder auf einem Gerät mit älterer App-Version
+      untracked: games.reduce((a, x) => a + x.times, 0) - log.filter(x => x.e).length,
       played: games.filter(x => x.times || x.stopped),
       fresh: games.filter(x => !x.times && !x.stopped && x.liest === !!kid.liest && x.id !== 'own'),
       skills,
@@ -97,7 +97,7 @@ const createKidsReport = (KIDS, { esc, details, render } = {}) => {
 
   // ---------- Anzeige ----------
   let kidId = null,
-    lang = 'hr';
+    lang = null; // null: die Sprache, in der das Kind zuletzt gespielt hat
   const time = s => {
     const m = Math.round(s / 60);
     if (!s) return '0 Min.';
@@ -122,6 +122,33 @@ const createKidsReport = (KIDS, { esc, details, render } = {}) => {
   const choice = (attr, all, on) =>
     `<div class="r-pick">${all.map(([id, name]) => `<button data-${attr}="${esc(id)}" aria-pressed="${id === on}">${esc(name)}</button>`).join('')}</div>`;
 
+  const latest = kid => {
+    const last = kid.log?.findLast(x => setOf(x.s));
+    if (last) return langOf(setOf(last.s));
+    const done = Object.keys(kid.done || {});
+    return done.length && done.every(id => langOf(setOf(id)) === 'en') ? 'en' : 'hr';
+  };
+  const RESTART =
+    'Schließ dort die App einmal ganz, auch in der Liste der zuletzt benutzten Apps, und öffne sie neu. Dann zählt ab der nächsten Runde jedes Wort.';
+  // „Noch üben“ steht immer da. Ist nichts zu üben, sagt der Text, warum.
+  function toPractise(r, word) {
+    if (!r.rounds)
+      return `<p>Zu diesen Spielen gibt es noch keine Ergebnisse. Sie wurden vor dem Update gespielt oder auf einem Gerät, auf dem noch die alte Version der App offen war. ${RESTART}</p>`;
+    const missing =
+      r.untracked > 0
+        ? `<p class="note">${r.untracked === 1 ? 'Ein Spiel wurde' : `${r.untracked} Spiele wurden`} ohne Ergebnisse gespielt, also vor dem Update oder mit einer alten Version der App.</p>`
+        : '';
+    if (!r.skills.length)
+      return `<p>Noch keine Ergebnisse. In den bisherigen Runden kam keine Aufgabe zu Ende, bei der man etwas falsch machen kann.</p>${missing}`;
+    if (!r.practise.length)
+      return `<p>Gerade kein Wort. Alle bisher geübten klappten zuletzt ohne Fehler.</p>${missing}`;
+    const often = r.practise.filter(x => x.wrong > 1),
+      once = r.practise.filter(x => x.wrong < 2);
+    return `<p class="note">Ein Wort verschwindet hier, sobald es zweimal nacheinander ohne Fehler klappt. Gezählt werden die letzten fünf Male.</p>${
+      often.length ? `<h3>Öfter falsch</h3>${more(often.map(word), 10, 'öfter falsch')}` : ''
+    }${once.length ? `<h3>Einmal falsch</h3>${more(once.map(word), 5, 'einmal falsch')}` : ''}${missing}`;
+  }
+
   function view(all) {
     const kids = (all || []).filter(k => !k.weg),
       now = Date.now();
@@ -129,8 +156,9 @@ const createKidsReport = (KIDS, { esc, details, render } = {}) => {
     const kid = kids.find(k => k.id === kidId) || kids[0];
     // Englisch gibt es nur für Kinder, die lesen, oder wenn schon etwas davon gespielt wurde
     const both = kid.liest || summary(kid, 'en', now).played.length > 0;
-    const shown = both ? lang : 'hr';
+    const shown = both ? lang || latest(kid) : 'hr';
     const r = summary(kid, shown, now);
+    const other = both ? summary(kid, shown === 'hr' ? 'en' : 'hr', now).practise : [];
     const code = `lang="${shown}"`;
     const head = `<div id="report">${
       kids.length > 1
@@ -143,7 +171,7 @@ const createKidsReport = (KIDS, { esc, details, render } = {}) => {
     }${both ? choice('rlang', Object.entries(LANGS), shown) : ''}`;
     if (!r.played.length) return `${head}<p class="empty">Hier hat ${esc(kid.name)} noch nichts gespielt.</p></div>`;
     const word = x =>
-      `<li><b ${code}>${esc(x.w)}</b>${x.de ? ` ${esc(x.de)}` : ''}${x.skills ? `<small>${esc(x.skills.join(', '))}</small>` : ''}</li>`;
+      `<li><b ${code}>${esc(x.w)}</b>${x.de ? ` ${esc(x.de)}` : ''}${x.skills ? `<small>${esc(x.skills.map(s => `${s.name}: ${s.wrong} von ${s.n} Mal falsch`).join(', '))}</small>` : ''}</li>`;
     return `${head}
     ${
       r.rounds
@@ -154,6 +182,8 @@ const createKidsReport = (KIDS, { esc, details, render } = {}) => {
         ? `Zeiten und Ergebnisse gibt es seit ${new Date(r.since).toLocaleDateString('de-DE')}.`
         : 'Zeiten und Ergebnisse erscheinen ab der nächsten Runde.'
     }${kid.log?.length > details ? ` Bei den Ergebnissen zählen die letzten ${details} Runden.` : ''} Spielst du selbst im Profil deines Kindes, zählt das mit.</p>
+    <h2>Noch üben</h2>${toPractise(r, word)}${other.length ? `<p class="note">Auf ${LANGS[shown === 'hr' ? 'en' : 'hr']} ${other.length === 1 ? 'gibt es ein Wort' : `gibt es ${other.length} Wörter`} zum Üben, oben umschalten.</p>` : ''}
+    ${r.solid.length ? `<h2>Sitzt schon</h2><p class="note">Zuletzt zweimal nacheinander ohne Fehler.</p>${more(r.solid.map(word), 10, 'sitzen')}` : ''}
     ${
       r.skills.length
         ? `<h2>Was klappt wie gut?</h2><p class="note">Auf Anhieb richtig, also ohne Fehlversuch.</p>${r.skills
@@ -161,9 +191,7 @@ const createKidsReport = (KIDS, { esc, details, render } = {}) => {
               s =>
                 `<div class="quest"><span>${esc(s.name)}<b>${s.ok} von ${s.n}</b></span><span class="bar"><i style="width:${(s.ok / s.n) * 100}%"></i></span></div>`
             )
-            .join('')}
-    <h2>Noch üben</h2>${r.practise.length ? `<p class="note">Bei den letzten zwei Malen war ein Fehler dabei.</p>${more(r.practise.map(word), 10, 'zum Üben')}` : '<p>Gerade kein Wort. Alle bisher geübten klappten zuletzt ohne Fehler.</p>'}
-    <h2>Sitzt schon</h2>${r.solid.length ? `<p class="note">Zuletzt zweimal nacheinander ohne Fehler.</p>${more(r.solid.map(word), 10, 'sitzen')}` : '<p>Noch nichts. Dafür muss ein Wort zweimal nacheinander ohne Fehler klappen.</p>'}`
+            .join('')}`
         : ''
     }
     <h2>Gespielt</h2><ul>${r.played
@@ -187,7 +215,7 @@ const createKidsReport = (KIDS, { esc, details, render } = {}) => {
     document.addEventListener('click', e => {
       const d = e.target.closest('[data-rkid],[data-rlang]')?.dataset;
       if (!d) return;
-      if (d.rkid) kidId = d.rkid;
+      if (d.rkid) [kidId, lang] = [d.rkid, null];
       else lang = d.rlang;
       render();
     });

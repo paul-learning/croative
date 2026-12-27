@@ -26,6 +26,7 @@ function serve() {
     restart: () => process.kill(process.pid, 'SIGTERM') // Docker startet den Container neu
   });
 
+  const APP = serveFile.version();
   async function updateApi(req, res, user, sub) {
     if (!user.admin) return send(res, 403, { error: 'Nur das erste Konto darf Updates einspielen.' });
     if (req.method === 'GET' && sub === '') return send(res, 200, updates.status());
@@ -46,7 +47,7 @@ function serve() {
   async function progressApi(req, res, user, sub) {
     if (sub !== '') return send(res, 404, {});
     if (req.method === 'GET')
-      return send(res, 200, { user: user.name, admin: !!user.admin, ...progress.read(user.id) });
+      return send(res, 200, { user: user.name, admin: !!user.admin, app: APP, ...progress.read(user.id) });
     if (req.method !== 'PUT') return send(res, 404, {});
     if (!isJson(req)) return send(res, 415, {});
     const b = await readJson(req, 2e6);

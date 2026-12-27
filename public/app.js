@@ -699,12 +699,13 @@
         S = m;
         Store.keep(S);
         useFreezes();
-        if (
-          !sess &&
-          !kids.busy() &&
-          !document.activeElement?.matches('#code,#upd-pw,#pw *,#gast *,#rem-time,#kid-name,#who,[data-kid-own]')
-        )
-          render();
+        const typing = document.activeElement?.matches(
+          '#code,#upd-pw,#pw *,#gast *,#rem-time,#kid-name,#who,[data-kid-own]'
+        );
+        if (sess || kids.busy() || typing) return;
+        // Nach einem Update neu laden, sonst läuft auf einem zweiten Gerät tagelang die alte Version weiter
+        if (Store.outdated) return location.reload();
+        render();
       }
     );
   }
