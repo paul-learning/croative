@@ -71,6 +71,22 @@ test('Kinder: beide Geräte behalten alles, Entfernte bleiben weg, Zurücksetzen
   assert.deepEqual(merge({ v: 1, kids: [null, { id: 1 }, 'x'] }, { v: 1 }).kids, []);
 });
 
+test('eigene Wörter der Kinder: die neueren gelten, ein Gerät mit alter Version löscht sie nicht', () => {
+  const kid = (t, en) => ({ v: 1, kids: [{ id: 'a', name: 'A', liest: true, t, done: {}, ...(en ? { en } : {}) }] });
+  const old = { t: 1, w: [['dog', 'Hund']] },
+    neu = { t: 2, w: [['cat', 'Katze']] };
+  for (const [a, b] of [
+    [kid(1, old), kid(2, neu)],
+    [kid(9), kid(2, neu)],
+    [kid(9, old), kid(1, neu)]
+  ]) {
+    assert.deepEqual(merge(a, b).kids[0].en, neu);
+    assert.deepEqual(merge(b, a).kids[0].en, neu);
+  }
+  assert.ok(!('en' in merge(kid(1), kid(2)).kids[0]));
+  assert.ok(!('en' in merge(kid(1, { t: 1, w: 'x' }), kid(2)).kids[0]));
+});
+
 test('kaputte oder alte Stände ohne neue Felder machen nichts kaputt', () => {
   const m = merge(
     { v: 1, updated: 300, days: null, done: 'x', srs: { bok: 'kaputt' }, hearts: null, coins: NaN },

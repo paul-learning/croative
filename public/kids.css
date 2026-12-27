@@ -67,3 +67,13 @@
 .k-yes{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}.k-yes .k-card{min-height:84px;font:700 20px/1.2 "Baloo 2",Figtree,sans-serif}.g-truth .k-de{margin:14px 0 0}
 /* Schluss */
 #kids>.k-end{background:var(--sea);color:#fff;text-align:center;position:relative}.k-end .dog{width:210px;margin:0 auto 16px;animation:hop .6s 6}@keyframes hop{50%{transform:translateY(-22px)}}.k-two{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:20px}.k-two .cta{margin:0;display:flex;align-items:center;justify-content:center;gap:10px}.k-two .cta:has(.i:only-child){min-height:84px}.k-two .i:only-child{width:44px;height:44px}
+/* Englisch */
+.k-lang{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#ffffff2e;border-radius:18px;padding:5px;margin:-6px 0 24px}.k-lang button{min-height:46px;border-radius:14px;color:#fff;font:700 18px "Baloo 2",Figtree,sans-serif}.k-lang [aria-pressed]{background:var(--sun);color:#12303d}
+.k-dig{font:800 64px/1 "Baloo 2",Figtree,sans-serif}.k-pic .k-dig{font-size:96px}.memo .k-dig{font-size:52px}
+.k-word{font:700 19px/1.2 "Baloo 2",Figtree,sans-serif;overflow-wrap:anywhere;text-align:center}.k-pic .k-word{font-size:34px}
+.k-ask{font:700 24px/1.2 "Baloo 2",Figtree,sans-serif;text-align:center;margin:4px 0 16px}
+.k-studio .wear{display:block;height:180px;margin:0 auto 10px}.k-studio .k-text{font-size:28px}
+.k-own{margin:4px 0 12px}.k-own label{font-weight:600}
+.g-write .k-pic{--e:76px;min-height:84px}.g-write .k-pic svg{height:84px}.g-write .k-dig{font-size:76px}
+.k-write input{display:block;width:100%;height:60px;margin-bottom:16px;padding:0 16px;font:700 26px "Baloo 2",Figtree,sans-serif;text-align:center;border:3px solid var(--line);border-radius:18px;background:var(--bg);color:var(--ink)}
+.k-hint{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;font:700 26px/1.2 "Baloo 2",Figtree,sans-serif}.k-hint span{min-width:16px;text-align:center}

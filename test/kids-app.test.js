@@ -18,6 +18,15 @@ function hurry() {
 
 // Ein Schritt so, wie ein Kind tippt. Kennt die Wörter aus KIDS und das, was auf dem Bildschirm steht.
 function step({ wrong }) {
+  // Schreiben: das Wort über das deutsche Wort oder die Ziffer finden, ab und zu falsch
+  const input = document.querySelector('#k-word');
+  if (input) {
+    const de = document.querySelector('#kids .k-ask, #kids .k-word').innerText;
+    const word = Object.keys(KIDS.words).find(w => w.startsWith('en:') && KIDS.words[w][0] === de);
+    input.value = wrong ? 'xx' : word.slice(3);
+    input.form.requestSubmit();
+    return 'write';
+  }
   const all = s => [...document.querySelectorAll('#kids ' + s)].filter(b => !b.disabled);
   if (all('.k-end').length) return 'ende';
   const kind = document.querySelector('#kids .in').classList[1].slice(2);
@@ -29,7 +38,11 @@ function step({ wrong }) {
     const cards = [...document.querySelectorAll('#kids .k-card')];
     const mem = (window.memo ??= new Map());
     const word = c =>
-      Object.entries(KIDS.words).find(([hr, [de]]) => hr === c.innerText.trim() || de === c.ariaLabel)?.[0];
+      Object.entries(KIDS.words).find(
+        ([w, [de]]) =>
+          w.startsWith('en:') === !!document.querySelector('.k-lang [data-x=en][aria-pressed]') &&
+          (w.replace('en:', '') === c.innerText.trim() || de === c.ariaLabel)
+      )?.[0];
     cards.forEach((c, i) => c.classList.contains('up') && mem.set(i, word(c)));
     const up = cards.findIndex(c => c.matches('.up:not(.done)'));
     if (cards.filter(c => c.matches('.up:not(.done)')).length > 1) return 'warten';
@@ -64,22 +77,24 @@ async function addKid(page, name, reads) {
   await page.locator('#who option', { hasText: name }).waitFor({ state: 'attached' });
 }
 
-for (const [name, reads, ids] of [
+for (const [name, reads, ids, lang] of [
   ['Lea', true, ['g1', 'g2', 'g3', 'g4', 'g5']],
-  ['Tin', false, ['k1', 'k2', 'k3', 'k4', 'k5']]
+  ['Tin', false, ['k1', 'k2', 'k3', 'k4', 'k5']],
+  ['Lea', true, ['e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7', 'e8', 'e9'], 'Englisch']
 ])
-  test(`alle Spiele ${reads ? 'mit' : 'ohne'} Lesen lassen sich zu Ende spielen`, async t => {
+  test(`alle Spiele ${reads ? 'mit' : 'ohne'} Lesen ${lang ? 'auf Englisch ' : ''}lassen sich zu Ende spielen`, async t => {
     const { page, errors, saved } = await openApp(t, { init: hurry });
     await addKid(page, name, reads);
     const before = await saved(s => s.kids.length === 1);
     await page.selectOption('#who', { label: name });
+    if (lang) await page.getByRole('button', { name: lang }).click();
     assert.deepEqual(await page.locator('[data-kid=play]').evaluateAll(b => b.map(x => x.dataset.x)), ids);
     for (const id of ids) {
-      assert.ok((await play(page, id)).size >= 3, id);
+      assert.ok((await play(page, id)).size >= (id === 'e6' ? 2 : 3), id);
       await page.click('.k-end [data-kid=quit]');
       await page.locator(`[data-x=${id}] .k-paw`).waitFor();
     }
-    const after = await saved(s => Object.keys(s.kids[0].done).length === 5);
+    const after = await saved(s => Object.keys(s.kids[0].done).length === ids.length);
     for (const k of ['days', 'done', 'srs', 'badges', 'coins', 'hearts', 'freezes', 'frozen'])
       assert.deepEqual(after[k], before[k], 'Eigener Lernstand verändert: ' + k);
     assert.deepEqual(errors, []);
@@ -174,4 +189,71 @@ test('wechseln, neu laden, zurück zum eigenen Konto, entfernen', async t => {
   assert.equal(s.kids[0].name, '');
   assert.equal(await page.locator('#who option').count(), 2);
   assert.deepEqual(errors, []);
+});
+
+test('eigene Englisch-Wörter eintragen, spielen und mit der Stimme des Geräts hören', async t => {
+  const { page, errors, saved } = await openApp(t, { init: hurry });
+  await addKid(page, 'Lea', true);
+  const box = page.locator('[data-kid-own]');
+  const save = () => page.getByRole('button', { name: 'Wörter speichern' }).click();
+  await box.fill('window = Fenster\nTür');
+  await save();
+  await page.getByText('Noch nicht gespeichert').waitFor();
+  assert.equal(await box.inputValue(), 'window = Fenster\nTür', 'Getipptes bleibt stehen');
+  await box.fill('window = Fenster\ndoor=<b>Tür\n\nchair = Stuhl\ntable = Tisch\nDoor = Tür');
+  await save();
+  await page.getByText('4 Wörter gespeichert.').waitFor();
+  assert.equal(await box.inputValue(), 'window = Fenster\nDoor = Tür\nchair = Stuhl\ntable = Tisch');
+  await saved(s => s.kids[0].en?.w.length === 4);
+  await page.selectOption('#who', { label: 'Lea' });
+  assert.equal(await page.locator('[data-x=own]').count(), 0, 'nur bei Englisch');
+  await page.getByRole('button', { name: 'Englisch' }).click();
+  await page.reload();
+  await page.evaluate(() => {
+    window.heard = [];
+    speechSynthesis.speak = u => {
+      window.heard.push(u.lang + ' ' + u.text);
+      setTimeout(() => u.onend(), 5);
+    };
+  });
+  await page.click('[data-kid=play][data-x=own]'); // Die Wahl der Sprache bleibt nach dem Neuladen
+  await page.locator('.k-card', { hasText: 'window' }).click();
+  await page.waitForFunction(() => window.heard.includes('en-GB window'));
+  await page.click('.k-quit');
+  assert.ok((await play(page, 'own')).has('write'));
+  assert.deepEqual(errors, []);
+});
+
+test('Schreiben: erst Hilfe, dann vormachen, und am Ende kommt das Wort noch einmal', async t => {
+  const { page } = await openApp(t, { init: hurry });
+  await addKid(page, 'Lea', true);
+  await page.selectOption('#who', { label: 'Lea' });
+  await page.getByRole('button', { name: 'Englisch' }).click();
+  await page.click('[data-kid=play][data-x=e1]');
+  while (!(await page.locator('#k-word').count())) {
+    await page.evaluate(step, { wrong: false });
+    await page.waitForTimeout(15);
+  }
+  const german = await page.locator('.k-ask').innerText();
+  const word = await page.evaluate(
+    de => Object.keys(KIDS.words).find(w => w.startsWith('en:') && KIDS.words[w][0] === de),
+    german
+  );
+  const type = async x => {
+    await page.fill('#k-word', x);
+    await page.keyboard.press('Enter');
+  };
+  await type(word[3] + 'qq');
+  assert.equal((await page.locator('.k-hint').innerText()).replace(/\s/g, ''), word[3] + '_'.repeat(word.length - 4));
+  await type('qq');
+  await page.locator('.k-text', { hasText: word.slice(3) }).waitFor();
+  await type(word.slice(3).toUpperCase());
+  await page.click('.k-next');
+  const asked = [];
+  for (let i = 0; i < 300 && !(await page.locator('.k-end').count()); i++) {
+    if (await page.locator('#k-word').count()) asked.push(await page.locator('.k-ask').innerText());
+    await page.evaluate(step, { wrong: false });
+    await page.waitForTimeout(15);
+  }
+  assert.equal(asked.at(-1), german);
 });

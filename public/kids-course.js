@@ -183,13 +183,21 @@ const KIDS = {
   // Gesprochene Anleitungen für Kinder, die noch nicht lesen, und der Text für die anderen
   help: {
     cards: ['Tippe auf die Bilder und hör gut zu!', 'Tippe auf jede Karte und sprich nach.'],
-    ear: ['Hör gut zu und tippe auf das richtige Bild!'],
-    doors: ['Schau genau hin! Wer versteckt sich in welchem Haus?'],
+    ear: ['Hör gut zu und tippe auf das richtige Bild!', 'Hör zu: Welches Bild passt?'],
+    doors: ['Schau genau hin! Wer versteckt sich in welchem Haus?', 'Merk dir, wer in welchem Haus steckt.'],
     memo: ['Finde immer zwei gleiche Bilder!', 'Finde Bild und Wort, die zusammengehören.'],
-    count: ['Der Hund hat Hunger. Gib ihm so viele Knochen, wie du hörst!'],
-    paint: ['Male das Bild an! Nimm die Farbe, die du hörst.'],
+    count: [
+      'Der Hund hat Hunger. Gib ihm so viele Knochen, wie du hörst!',
+      'Gib dem Hund so viele Knochen, wie du hörst.'
+    ],
+    paint: ['Male das Bild an! Nimm die Farbe, die du hörst.', 'Nimm die Farbe, die du hörst.'],
     basket: ['Leg alles in den Korb, was du hörst!', 'Omas Einkaufszettel: Leg alles in den Korb.'],
     read: [null, 'Welches Bild passt?'],
+    trans: [null, 'Wie heißt das auf Englisch?'],
+    back: [null, 'Was heißt das auf Deutsch?'],
+    write: [null, 'Schreib es auf Englisch.'],
+    look: [null, 'Welches Bild passt?'],
+    wardrobe: [null, 'Jetzt bist du dran: Färbe deine Kleider.'],
     riddle: [null, 'Wer bin ich?'],
     odd: [null, 'Was gehört nicht in die Schultasche?'],
     spell: [null, 'Bau das Wort.'],

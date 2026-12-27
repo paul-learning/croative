@@ -631,7 +631,11 @@
         S = m;
         Store.keep(S);
         useFreezes();
-        if (!sess && !kids.busy() && !document.activeElement?.matches('#code,#upd-pw,#rem-time,#kid-name,#who'))
+        if (
+          !sess &&
+          !kids.busy() &&
+          !document.activeElement?.matches('#code,#upd-pw,#rem-time,#kid-name,#who,[data-kid-own]')
+        )
           render();
       }
     );

@@ -16,7 +16,8 @@ index = json.loads(src[src.index('{'):src.rindex('}') + 1])
 for i, x in enumerate(todo):
     g = so.GenerationConfig()
     g.sid, g.speed, g.num_steps, g.extra = VOICE.get(x['k'], (3, 5)[i % 2]), .85 if x['k'] == 'w' else .92, 12, {'lang': x.get('lang', 'hr')}
-    a = tts.generate(x['t'] if x['t'][-1] in '.!?' else x['t'] + '.', g)
+    text = x['t'].removeprefix('en:')  # nur Kennung für Englisch
+    a = tts.generate(text if text[-1] in '.!?' else text + '.', g)
     s, sr = np.array(a.samples, dtype=np.float32), a.sample_rate
     loud = np.abs(s) > .012
     s = s[max(0, loud.argmax() - int(.04 * sr)):len(s) - loud[::-1].argmax() + int(.12 * sr)]
