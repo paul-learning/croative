@@ -502,7 +502,10 @@ const createKidsGames = KIDS => {
     },
     // Schatten gibt es nur, wo die Form etwas verrät, also nicht bei Farben, Zahlen und Personen
     shadow: (s, n, weak) => {
-      const w = s.topics.filter(t => s.shapes.includes(t[0])).flatMap(t => t[2]);
+      const w = s.topics
+        .filter(t => s.shapes.includes(t[0]))
+        .flatMap(t => t[2])
+        .filter(x => !s.shapeless.includes(x));
       return favour(w, n, weak).map(a => ({
         t: 'pick',
         show: 'pic',

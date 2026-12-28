@@ -930,7 +930,9 @@ const createKids = app => {
       }
     },
     match: {
-      init: () => ({ got: [], from: null, fail: {} }),
+      init: () => ({ got: [], from: null, fail: {}, heard: [] }),
+      // Ohne Lesen zählt ein Lautsprecher erst als Antwort, wenn das Kind ihn schon einmal gehört hat
+      silent: (s, x) => !reads() && x[0] === 'l' && !s.heard.includes(x),
       own: () => true,
       view: s => {
         const goal = s.from
@@ -962,11 +964,15 @@ const createKids = app => {
           s.from = null;
           return draw();
         }
+        if (GAMES.match.silent(s, x)) s.from = null;
         // Zweimal dieselbe Seite: umentschieden
         if (!s.from || s.from[0] === x[0]) {
           s.from = x;
           draw();
-          if (x[0] === 'l') speak(x.slice(1));
+          if (x[0] === 'l') {
+            s.heard.push(x);
+            speak(x.slice(1));
+          }
           return;
         }
         const [w, w2] = [s.from, x].sort().map(y => y.slice(1)); // l vor r
@@ -1439,6 +1445,8 @@ const createKids = app => {
     endDrag();
     if (!to || to === from || !from.isConnected || !g || g.s.hit) return;
     g.s.from = null; // was vorher angetippt war, gilt nicht mehr
+    const silent = [from, to].find(b => GAMES[g.s.t].silent?.(g.s, b.dataset.x));
+    if (silent) return DO.tap(silent.dataset.x);
     DO.tap(from.dataset.x);
     DO.tap(to.dataset.x);
   });
@@ -1463,7 +1471,10 @@ const createKids = app => {
     } else if (el.dataset.kidFach) pickSubject(el);
     else if (el.dataset.kidSpiel) unlock(el);
     else if (el.dataset.kidReads) {
-      change(el.dataset.kidReads, { liest: el.checked });
+      const k = kidById(el.dataset.kidReads);
+      // Ohne Angabe zum Spielplatz hinge sonst am Lesen, was offen ist. Es bleibt so, wie es gerade ist.
+      const spiel = k.spiel || { t: Date.now(), w: KIDS.playground({ ...k, fach: null }) };
+      change(k.id, { liest: el.checked, spiel });
       app.render();
     }
   });

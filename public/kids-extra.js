@@ -136,12 +136,15 @@
         ...(help ? { help } : {}),
         w: [...seen],
         topics: lists,
-        shapes: ['Tiere', 'Essen'], // für Schatten
+        // Für Schatten: Themen mit klaren Formen. Käse sähe aus wie Torte.
+        shapes: ['Tiere', 'Essen'],
+        shapeless: ['sir', 'es:queso', 'en:cheese'],
         // Für Aufräumen: Wörter, die auch zum Essen passen, und Kisten, in die dasselbe gehören könnte
         unsure: ['en:orange', 'en:fish', 'es:naranja', 'es:pez', 'narančasta', 'riba'],
         clash: [
           ['Clothes', 'My things'],
-          ['Namještaj', 'Škola']
+          ['Namještaj', 'Škola'],
+          ['Zahlen', 'Essen'] // Zahlen sind ohne Lesen so viele Äpfel
         ]
       });
     });

@@ -500,6 +500,26 @@ test('Spielplatz: Doppeltipp beantwortet nichts Neues, Kreuzworträtsel merkt si
   assert.deepEqual(errors, []);
 });
 
+test('Verbinden ohne Lesen: Ein ungehörter Lautsprecher zählt nicht als Antwort', async t => {
+  const { page, errors, saved } = await openApp(t, { init: hurry });
+  await addKid(page, 'Tin', false);
+  await unlockAll(page);
+  await page.selectOption('#who', { label: 'Tin' });
+  await page.click('[data-kid=play][data-x=k17]');
+  const first = (await page.locator('.k-match .a').getAttribute('data-x')).slice(1);
+  // Erst ein falsches Bild, dann der Lautsprecher: Er spricht nur und ist ausgewählt
+  await page.locator(`.k-match [data-x^="r"]:not([data-x="r${first}"])`).first().click();
+  const before = await page.evaluate(() => window.played);
+  await page.click(`[data-x="l${first}"]`);
+  await page.waitForFunction(n => window.played > n, before);
+  assert.equal(await page.locator('.k-match .on').getAttribute('data-x'), 'l' + first);
+  await page.click(`[data-x="r${first}"]`);
+  await page.click('.k-quit');
+  const s = await saved(x => x.kids[0].log?.length === 1);
+  assert.deepEqual(s.kids[0].log[0].r, [['ear', first, 0]]);
+  assert.deepEqual(errors, []);
+});
+
 test('Lernübersicht: Runden, Abbruch und Ergebnisse je Kind', async t => {
   const { page, errors, saved } = await openApp(t, { init: hurry });
   await addKid(page, '<b>Lea', true);
@@ -728,9 +748,21 @@ test('Spielplatz freischalten: neue Kinder haben ihn erst nach dem Häkchen, je 
     true,
     true
   ]);
-  await box('Ida', 'en').uncheck();
-  assert.deepEqual((await saved(x => x.kids.find(k => k.id === 'alt').spiel)).kids.find(k => k.id === 'alt').spiel.w, [
-    'sk'
+  // „Kann schon lesen“ schaltet nichts frei und sperrt nichts
+  const second = page.locator('[data-kid-reads=alt]');
+  await second.uncheck();
+  await saved(x => x.kids.find(k => k.id === 'alt').spiel);
+  await second.check();
+  assert.deepEqual(await page.locator('[data-of=alt][data-kid-spiel]').evaluateAll(b => b.map(x => x.checked)), [
+    false,
+    false,
+    true,
+    true
   ]);
+  await box('Ida', 'en').uncheck();
+  assert.deepEqual(
+    (await saved(x => x.kids.find(k => k.id === 'alt').spiel.w.length === 1)).kids.find(k => k.id === 'alt').spiel.w,
+    ['sk']
+  );
   assert.deepEqual(errors, []);
 });
