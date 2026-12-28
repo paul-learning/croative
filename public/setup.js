@@ -29,7 +29,9 @@ const createSetup = ({ esc, dog, courses, name, render, done }) => {
   }
   const STEPS = {
     1: () => `<div class="k-hi">${dog('yay')}<h1 tabindex="-1">Hallo, ${esc(name())}!</h1></div>
-      <h2>Was möchtest du lernen?</h2><div class="picks">${Object.entries(courses)
+      <h2>Was möchtest du lernen?</h2><p>Mehrere sind möglich. Du wechselst dann oben zwischen den Reisen.</p><div class="picks">${Object.entries(
+        courses
+      )
         .map(([id, c]) => card(`id="c-${id}" data-set="course" value="${id}"`, x.courses.includes(id), c.name, c.text))
         .join('')}</div>
       <h2>Wie möchtest du lernen?</h2>${modes(x.ohne, 'data-set="mode" value')}

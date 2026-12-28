@@ -93,10 +93,10 @@ test('erste Lektion fehlerfrei: Punkte, Serie und Speichern auf dem Server', asy
 
 test('Spanisch dazuwählen: Lektion, Prüfung, Gespräch und Wiederholung, Kroatisch bleibt unberührt', async t => {
   const { page, errors, saved } = await openApp(t);
-  await page.click('#go-mehr');
-  await page.click('#m-inhalte');
+  await page.click('#to-more');
   await page.check('#c-es');
   await page.click('#nav-lernen');
+  assert.deepEqual(await page.locator('.langs button').allInnerTexts(), ['Kroatisch', 'Spanisch']);
   await page.click('#to-es');
   await page.evaluate(() => (window.spanish = true));
   await page.click('#weiter');

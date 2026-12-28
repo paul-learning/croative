@@ -176,7 +176,7 @@ test('Gastzugänge: nach einem Netzfehler geht es mit einem Tipp weiter', async 
 async function newGuest(t) {
   const app = await openApp(t);
   const { page } = app;
-  assert.equal(await page.locator('.langs').count(), 0, 'ohne Auswahl bleibt alles wie bisher');
+  assert.deepEqual(await page.locator('.langs button').allInnerTexts(), ['Kroatisch', '+ Sprache']);
   await menu(page, 'kinder');
   await page.fill('#kid-name', 'Mia');
   await page.click('#kid-form button');

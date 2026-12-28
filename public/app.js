@@ -318,7 +318,7 @@
       text: 'Sprachen, Lernweise und Fächer der Kinder',
       icon: ic.talk,
       view: () =>
-        `<h2>Für dich</h2><p>Dein Lernstand bleibt erhalten, auch wenn du eine Sprache abwählst.</p>${picks(Logic.courses(S))}<h3>So lernst du</h3>${setup.modes(alone(), 'data-mode')}<h2>Für Kinder</h2>${kids.subjects() || '<p>Kinder haben eigene Spiele und eigene Fächer: Kroatisch und Spanisch auch ganz ohne Lesen, dazu Englisch und Sachkunde.</p>'}<button class="plain" data-tab="mehr/kinder">Kinder anlegen und verwalten</button><h2>Gut zu wissen</h2><div class="notice">${setup.NOTICE}</div>`
+        `<h2>Für dich</h2><p>Du kannst mehrere Sprachen ankreuzen. Zwischen den Reisen wechselst du oben auf der Startseite. Dein Lernstand bleibt erhalten, auch wenn du eine Sprache abwählst.</p>${picks(Logic.courses(S))}<h3>So lernst du</h3>${setup.modes(alone(), 'data-mode')}<h2>Für Kinder</h2>${kids.subjects() || '<p>Kinder haben eigene Spiele und eigene Fächer: Kroatisch und Spanisch auch ganz ohne Lesen, dazu Englisch und Sachkunde.</p>'}<button class="plain" data-tab="mehr/kinder">Kinder anlegen und verwalten</button><h2>Gut zu wissen</h2><div class="notice">${setup.NOTICE}</div>`
     },
     {
       id: 'lernen',
@@ -408,11 +408,12 @@
     S.opts.setup === 'spaeter' && untouched()
       ? '<div class="modus"><span>Du hast die Einrichtung übersprungen.</span><button class="plain" id="setup-start" data-setup>Jetzt einrichten</button></div>'
       : '';
-  // Mit mehreren Sprachen wechselt man oben auf jeder Seite
+  // Mit mehreren Sprachen wechselt man oben auf jeder Seite. Auf der Reise lässt sich dort auch eine dazuwählen.
   const switcher = () => {
     const mine = Logic.courses(S);
-    if (mine.length < 2 || tab === 'mehr' || alone()) return '';
-    return `<div class="langs" role="group" aria-label="Sprache">${mine.map(id => `<button id="to-${id}" data-course="${id}" aria-pressed="${id === lang}">${COURSES[id].name}</button>`).join('')}</div>`;
+    const more = tab === 'lernen' && mine.length < Logic.COURSES.length && !later();
+    if ((mine.length < 2 && !more) || tab === 'mehr' || alone()) return '';
+    return `<div class="langs" role="group" aria-label="Sprache">${mine.map(id => `<button id="to-${id}" data-course="${id}" aria-pressed="${id === lang}">${COURSES[id].name}</button>`).join('')}${more ? '<button id="to-more" data-tab="mehr/inhalte">+ Sprache</button>' : ''}</div>`;
   };
   function pickContent(id, on) {
     const now = Logic.courses(S);

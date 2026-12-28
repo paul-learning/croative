@@ -67,7 +67,7 @@ Schritt 1 und 2 lassen sich einzeln überspringen. Wer beide überspringt, lernt
 
 Erwachsene, die ohne Lesen lernen, spielen die Spiele der jüngeren Kinder nur mit Bildern und Ton. Oben steht dann deutlich „Ohne Lesen“, daneben geht es mit einem Tipp zurück zum ganzen Kurs. Punkte und Serie gibt es dabei nicht, die Runden zählen aber für die Lernübersicht und die Erinnerung bleibt an dem Tag still.
 
-Mit zwei Sprachen erscheint oben ein Umschalter. Punkte, Serie, Herzen und Münzen gelten für beide zusammen, Lektionen und Wörter zählen je Sprache. Abwählen löscht nichts.
+Mehrere Sprachen gehen gleichzeitig: Oben auf der Startseite wechselst du zwischen den Reisen, „+ Sprache“ wählt eine dazu. Punkte, Serie, Herzen und Münzen gelten für beide zusammen, Lektionen und Wörter zählen je Sprache. Abwählen löscht nichts.
 
 ## Updaten (in der App)
 
