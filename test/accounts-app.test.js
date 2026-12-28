@@ -355,3 +355,35 @@ test('Lernstand übernehmen bringt eigene Runden ohne Lesen mit', async t => {
     [['ich-0', { k1: 3 }]]
   );
 });
+
+test('Konto nur für Kinder: keine eigene Reise, Kind auswählen, später selbst mitlernen', async t => {
+  const { page, errors, state } = await newGuest(t);
+  await page.check('#c-hr');
+  await page.check('#c-keine');
+  assert.equal(await page.locator('#c-hr').isChecked(), false);
+  assert.equal(await page.locator('#mode-ohne').count(), 0);
+  await page.click('#setup-next');
+  assert.ok(await page.locator('#kids-0').isDisabled(), 'ein Kind gehört dazu');
+  await page.fill('#setup-name-0', 'Tin');
+  await page.click('#setup-next');
+  await page.click('#setup-done');
+  await page.getByRole('heading', { name: 'Wer lernt heute?' }).waitFor();
+  assert.deepEqual(await page.locator('nav button').allInnerTexts(), ['Kinder', 'Erfolge']);
+  assert.equal(await page.locator('header .stat, .langs').count(), 0);
+  assert.equal((await state()).opts.nurKinder, true);
+  await page.click('#nav-erfolge');
+  await page.getByText('Hier hat Tin noch nichts gespielt.').waitFor();
+  await menu(page, 'uebersicht');
+  assert.equal(await page.locator('[data-rkid]').count(), 0, 'kein „Du“');
+  await page.click('#nav-lernen');
+  await page.click('.k-open');
+  await page.getByRole('heading', { name: 'Bok, Tin!' }).waitFor();
+  await page.selectOption('#who', { label: 'Marta' });
+  await page.click('#hub-inhalte');
+  await page.check('#c-es');
+  await page.click('#nav-lernen');
+  await page.getByText('¡Hola! Ich bin Pjega.').waitFor();
+  const { opts } = await state();
+  assert.deepEqual([opts.nurKinder, opts.courses], [false, ['es']]);
+  assert.deepEqual(errors, []);
+});

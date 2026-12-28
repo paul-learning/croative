@@ -17,6 +17,7 @@
 .k-isles b{font:700 18px/1.15 "Baloo 2",Figtree,sans-serif}.k-isles small{font-size:15px;color:#4d6874}
 .k-icon i{font:normal 42px/1.15 "Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif}.k-icon i+i{margin-left:4px}.k-icon:only-child i,.k-icon:has(+.k-paw) i{font-size:54px}
 .k-paw{position:absolute;right:6px;top:2px;width:34px;height:34px;border-radius:50%;background:#0f9d6b;fill:#fff;padding:6px;line-height:0}
+#app .k-open{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:72px;margin-bottom:12px;padding:10px 20px;background:var(--card);border:2px solid var(--line);border-radius:18px;text-align:left}.k-open b{font:700 22px/1.2 "Baloo 2",Figtree,sans-serif;overflow-wrap:anywhere}.page .k-hello{color:inherit}
 /* Spiel */
 #kids{position:fixed;inset:0;z-index:10;background:var(--bg);display:flex;flex-direction:column}
 #kids>header{display:flex;gap:12px;align-items:center;padding:8px 14px 4px 8px;width:100%;max-width:660px;margin:0 auto}.k-quit{width:48px;height:48px;display:grid;place-items:center;color:var(--mute)}.k-help{padding:0}.k-help .dog{width:54px}

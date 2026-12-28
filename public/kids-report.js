@@ -241,9 +241,11 @@ const createKidsReport = (KIDS, { esc, limit = 500, details = 80, render } = {})
     ${r.recent.length ? `<h2>Letzte Runden</h2><ul>${r.recent.map(x => line(x.title, join(day(x.t, now), time(x.d), first(x), !x.e && 'abgebrochen'))).join('')}</ul>` : ''}`;
   }
   // me: { id, name, view } der Erwachsene selbst. Kinder stehen vorn, denn wegen ihnen schaut man meistens hier hinein.
+  // Fehlt me, lernt er selbst nicht.
   function view(all, me) {
-    const people = [...(all || []).filter(k => !k.weg), me],
+    const people = [...(all || []).filter(k => !k.weg), ...(me ? [me] : [])],
       one = people.find(k => k.id === kidId) || people[0];
+    if (!one) return '<div id="report"><p class="empty">Noch kein Kind angelegt.</p></div>';
     const names = people.map(k => [k.id, k.name]);
     return `<div id="report">${people.length > 1 ? choice('rkid', names, one.id) : ''}${one === me ? me.view() : body(one)}</div>`;
   }

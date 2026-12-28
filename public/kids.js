@@ -190,6 +190,16 @@ const createKids = app => {
       .join('')}</div></div></main>`;
   }
 
+  // Startseite eines Kontos, in dem nur Kinder lernen: Wer ist dran?
+  function hub() {
+    const all = list();
+    return `<div class="k-hello">${dog('yay')}<h1>${all.length ? 'Wer lernt heute?' : 'Wer lernt hier?'}</h1></div>${all
+      .map(k => btn('open', k.id, `<b>${esc(k.name)}</b><b aria-hidden="true">›</b>`, 'k-open'))
+      .join('')}${
+      all.length ? '' : '<p>Noch ist kein Kind angelegt.</p>'
+    }<div class="setup-more"><button class="plain" id="hub-kinder" data-tab="mehr/kinder">${all.length ? 'Kinder verwalten' : 'Kind anlegen'}</button><button class="plain" id="hub-inhalte" data-tab="mehr/inhalte">Selbst mitlernen</button></div>`;
+  }
+
   // ---------- Verwaltung in den Einstellungen ----------
   function settings() {
     // Beim Neuzeichnen behalten, was schon eingetippt ist
@@ -884,6 +894,10 @@ const createKids = app => {
       app.render();
       if (!kid().liest) greet(); // die Begrüßung sagt, welche Sprache das ist
     },
+    open(x) {
+      choose(x);
+      app.go('lernen');
+    },
     play: x => start(x),
     quit() {
       quit();
@@ -958,6 +972,7 @@ const createKids = app => {
     picker,
     home,
     board,
+    hub,
     settings,
     subjects,
     quit,

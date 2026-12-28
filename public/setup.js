@@ -3,7 +3,7 @@
 // app: { esc, dog, courses: { id: { name, text } }, name, render, done(Auswahl) } aus app.js
 const createSetup = ({ esc, dog, courses, name, render, done }) => {
   const MAX = 6;
-  const fresh = () => ({ step: 1, courses: [], ohne: false, kids: [], skipped: {} });
+  const fresh = () => ({ step: 1, courses: [], ohne: false, nurKinder: false, kids: [], skipped: {} });
   let x = fresh(),
     open = false; // von Hand geöffnet, nachdem jemand übersprungen hat
 
@@ -14,6 +14,15 @@ const createSetup = ({ esc, dog, courses, name, render, done }) => {
   const modes = (ohne, attr) =>
     `<div class="picks">${card(`name="mode" id="mode-mit" ${attr}="mit"`, !ohne, 'Mit Lesen und Schreiben', 'Der ganze Kurs mit Lektionen, Punkten und Wiederholungen', 'radio')}${card(`name="mode" id="mode-ohne" ${attr}="ohne"`, ohne, 'Ohne Lesen', 'Nur Bilder und Ton: kurze Spiele mit ersten Wörtern, ohne Punkte', 'radio')}</div>`;
   const NOTICE = `<p><b>Die Inhalte sind mit KI erstellt.</b> Das gilt für Texte, Übungen, Erklärungen und Stimmen. Niemand hat sie fachlich oder pädagogisch geprüft, es können also Fehler darin sein.</p><p><b>Die App unterstützt nur.</b> Sie ersetzt keinen Unterricht, kein Buch und kein Gespräch und sollte nicht die einzige Art zu lernen sein.</p><p><b>Begleite Kinder beim Üben,</b> auch wenn sie schon allein zurechtkommen.</p>`;
+
+  // Der Erwachsene lernt selbst nichts, das Konto ist nur für die Kinder da. Auch auf der Seite „Lerninhalte“.
+  const none = (attrs, on) =>
+    card(
+      `id="c-keine" ${attrs}`,
+      on,
+      'Nichts, nur Kinder lernen',
+      'Dieses Konto ist nur für die Kinder da, ohne eigene Reise'
+    );
 
   function child(k, i) {
     const fits = Object.entries(KIDS.subjects).filter(([s]) => k.liest || KIDS.noText.includes(s));
@@ -33,11 +42,11 @@ const createSetup = ({ esc, dog, courses, name, render, done }) => {
         courses
       )
         .map(([id, c]) => card(`id="c-${id}" data-set="course" value="${id}"`, x.courses.includes(id), c.name, c.text))
-        .join('')}</div>
-      <h2>Wie möchtest du lernen?</h2>${modes(x.ohne, 'data-set="mode" value')}
-      <button class="cta" id="setup-next" data-set="next" ${x.courses.length ? '' : 'disabled'}>Weiter</button>`,
-    2: () => `<h1 tabindex="-1">Lernen Kinder mit?</h1><p>Jedes Kind bekommt eigene Spiele ohne Punkte. Wie viele sind es?</p>
-      <div class="k-count" role="group" aria-label="Anzahl der Kinder">${Array.from({ length: MAX + 1 }, (_, n) => `<button id="kids-${n}" data-set="count" data-n="${n}" aria-pressed="${x.kids.length === n}">${n || 'Keins'}</button>`).join('')}</div>
+        .join('')}${none('data-set="keine"', x.nurKinder)}</div>
+      ${x.nurKinder ? '' : `<h2>Wie möchtest du lernen?</h2>${modes(x.ohne, 'data-set="mode" value')}`}
+      <button class="cta" id="setup-next" data-set="next" ${x.courses.length || x.nurKinder ? '' : 'disabled'}>Weiter</button>`,
+    2: () => `<h1 tabindex="-1">${x.nurKinder ? 'Welche Kinder lernen?' : 'Lernen Kinder mit?'}</h1><p>Jedes Kind bekommt eigene Spiele ohne Punkte. Wie viele sind es?</p>
+      <div class="k-count" role="group" aria-label="Anzahl der Kinder">${Array.from({ length: MAX + 1 }, (_, n) => `<button id="kids-${n}" data-set="count" data-n="${n}" aria-pressed="${x.kids.length === n}" ${x.nurKinder && !n ? 'disabled' : ''}>${n || 'Keins'}</button>`).join('')}</div>
       ${x.kids.map(child).join('')}
       <button class="cta" id="setup-next" data-set="next">Weiter</button>`,
     3: () => `<h1 tabindex="-1">Gut zu wissen</h1><div class="notice">${NOTICE}</div><p>Sprachen, Lernweise und Kinder kannst du jederzeit in den Einstellungen unter „Lerninhalte“ ändern.</p>
@@ -52,9 +61,17 @@ const createSetup = ({ esc, dog, courses, name, render, done }) => {
     document.querySelector('.setup h1').focus(); // damit eine Vorlesehilfe den neuen Schritt ansagt
     scrollTo(0, 0);
   }
+  // So viele Kinder zeigen. Wer die Zahl kurz verkleinert, soll schon Eingetipptes nicht verlieren.
+  function setCount(n) {
+    const all = [...x.kids, ...(x.rest || [])];
+    while (all.length < n) all.push({ name: '', liest: false, fach: Object.keys(KIDS.subjects) });
+    x.kids = all.slice(0, n);
+    x.rest = all.slice(n);
+  }
   const DO = {
     next() {
       x.skipped[x.step] = false;
+      if (x.nurKinder && !x.kids.length) setCount(1);
       go(x.step + 1);
     },
     back: () => go(x.step - 1),
@@ -64,11 +81,7 @@ const createSetup = ({ esc, dog, courses, name, render, done }) => {
     },
     count(b) {
       const n = +b.dataset.n;
-      // Wer die Zahl kurz verkleinert, soll schon Eingetipptes nicht verlieren
-      const all = [...x.kids, ...(x.rest || [])];
-      while (all.length < n) all.push({ name: '', liest: false, fach: Object.keys(KIDS.subjects) });
-      x.kids = all.slice(0, n);
-      x.rest = all.slice(n);
+      setCount(n);
       render();
       document.getElementById('kids-' + n).focus();
     },
@@ -76,6 +89,7 @@ const createSetup = ({ esc, dog, courses, name, render, done }) => {
       const result = {
         courses: x.skipped[1] ? [] : x.courses,
         ohne: x.ohne,
+        nurKinder: x.nurKinder && !x.skipped[1],
         kids: (x.skipped[2] ? [] : x.kids).map((k, i) => ({ ...k, name: k.name.trim() || `Kind ${i + 1}` }))
       };
       x = fresh();
@@ -95,8 +109,13 @@ const createSetup = ({ esc, dog, courses, name, render, done }) => {
       kind = el.dataset?.set,
       k = x.kids[+el.dataset?.i];
     const toggle = list => (el.checked ? [...list, el.value] : list.filter(y => y !== el.value));
-    if (kind === 'course') x.courses = toggle(x.courses);
-    else if (kind === 'mode') x.ohne = el.value === 'ohne';
+    if (kind === 'course') {
+      x.courses = toggle(x.courses);
+      x.nurKinder = false;
+    } else if (kind === 'keine') {
+      x.nurKinder = el.checked;
+      if (el.checked) x.courses = [];
+    } else if (kind === 'mode') x.ohne = el.value === 'ohne';
     else if (kind === 'reads') k.liest = !!el.value;
     else if (kind === 'fach') {
       // Was ohne Lesen nicht zu sehen ist, bleibt gemerkt
@@ -109,6 +128,7 @@ const createSetup = ({ esc, dog, courses, name, render, done }) => {
   return {
     view,
     modes,
+    none,
     card,
     NOTICE,
     isOpen: () => open,

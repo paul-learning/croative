@@ -147,6 +147,19 @@ test('Lernzeit: zählt pro Tag, auch beim Abbrechen, lange Pausen nur eine Minut
   assert.match(await page.locator('.r-sum div').first().innerText(), /Heute\s+2 Min\.\s+0 XP/);
 });
 
+test('Lernzeit speichern macht den Stand dieses Geräts nicht neuer', async t => {
+  const { page, saved, otherDevice } = await openApp(t);
+  const s = await saved(() => true);
+  await page.click('#weiter');
+  await otherDevice({ ...s, updated: Date.now(), coins: 100 });
+  await page.evaluate(() => {
+    const now = Date.now;
+    Date.now = () => now() + 40e3;
+  });
+  await page.click('#quit');
+  assert.equal((await saved(x => Object.values(x.days)[0]?.sec)).coins, 100);
+});
+
 test('Fehler kosten Herzen und die Aufgabe kommt noch einmal', async t => {
   const { page, errors, saved } = await openApp(t);
   await page.click('#weiter');
