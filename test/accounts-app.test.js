@@ -2,6 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { openApp } = require('./browser.js');
+const { until } = require('./hilfe.js');
 
 async function signIn(page, name, password) {
   await page.fill('#n', name);
@@ -193,10 +194,16 @@ async function newGuest(t) {
   await page.fill('#p', 'gast-passwort');
   await page.click('button');
   await page.getByRole('heading', { name: 'Hallo, Marta!' }).waitFor();
-  const state = async () => {
-    await page.waitForLoadState('networkidle');
-    return (await page.evaluate(async () => (await fetch('/api/progress')).json())).state;
-  };
+  // Gespeichert wird im Hintergrund, deshalb warten, bis der erwartete Stand von marta auf dem Server liegt
+  const state = check =>
+    until(
+      'gespeicherter Stand des Gasts',
+      async () => {
+        const s = (await page.evaluate(async () => (await fetch('/api/progress')).json())).state;
+        return s && check(s) && s;
+      },
+      10e3
+    );
   return { ...app, state };
 }
 
@@ -225,7 +232,7 @@ test('Einrichtung: eigene Inhalte, Kinder mit Fächern, Hinweis, später ändern
   await page.getByText('¡Hola! Ich bin Pjega.').waitFor();
   assert.equal(await page.title(), 'Spanisch lernen');
   assert.deepEqual(await page.locator('#who option').allInnerTexts(), ['Marta', 'Lea', 'Kind 2', 'Kinder verwalten']);
-  const s = await state();
+  const s = await state(x => x.kids.length === 2);
   assert.deepEqual([s.opts.courses, s.opts.setup, s.opts.ohne], [['es'], 'fertig', false]);
   assert.deepEqual(
     s.kids.map(k => [k.name, k.liest, k.fach.w]),
@@ -284,8 +291,7 @@ test('Einrichtung überspringen und später nachholen', async t => {
   await page.getByText('Die Inhalte sind mit KI erstellt.').waitFor();
   await page.click('#setup-done');
   await page.getByText('Bok! Ich bin Pjega.').waitFor();
-  const skipped = await state();
-  assert.equal(skipped.opts.setup, 'spaeter');
+  const skipped = await state(s => s.opts.setup === 'spaeter');
   assert.deepEqual(skipped.kids, []);
   await page.reload();
   await page.click('#setup-start');
@@ -295,7 +301,7 @@ test('Einrichtung überspringen und später nachholen', async t => {
   await page.click('#setup-done');
   await page.waitForSelector('#go-mehr');
   assert.equal(await page.locator('#setup-start').count(), 0);
-  assert.equal((await state()).opts.setup, 'fertig');
+  await state(s => s.opts.setup === 'fertig');
   assert.deepEqual(errors, []);
 });
 
@@ -320,7 +326,7 @@ test('Erwachsene lernen ohne Lesen: deutlich zu sehen, mit eigener Auswertung un
     Date.now = () => now() + 20e3; // lange genug gespielt
   });
   await page.click('.k-quit');
-  const s = await state();
+  const s = await state(x => x.kids[0]?.log?.length);
   assert.deepEqual(
     s.kids.map(k => [k.id, k.log.length]),
     [['ich-0', 1]]
