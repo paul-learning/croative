@@ -1238,4 +1238,10 @@ const AUDIO = {"bok": ["u1", 0, 4032],
 "en:Where is daddy?": ["englisch", 704016, 5472],
 "en:Where is grandma?": ["englisch", 709488, 5760],
 "en:Where is grandpa?": ["englisch", 715248, 6048],
-"en:Where is the baby?": ["englisch", 721296, 5760]};
+"en:Where is the baby?": ["englisch", 721296, 5760],
+"Hör zu und tippe auf das richtige Bild! Drei in einer Reihe sind ein Bingo.": ["kinder", 647712, 29952],
+"Tippe auf einen Lautsprecher und hör zu. Zieh dann eine Linie zum richtigen Bild!": ["kinder", 677664, 32832],
+"Hör zu! Welcher Schatten passt?": ["kinder", 710496, 13248],
+"Hör gut zu! In welche Kiste gehört das?": ["kinder", 723744, 16704],
+"Schau dir alle Bilder gut an und tippe auf den Pfeil. Dann fehlt eins. Welches?": ["kinder", 740448, 25920],
+"Würfle dich zum Schatz! Tippe unterwegs auf das Bild, das du hörst.": ["kinder", 766368, 32832]};

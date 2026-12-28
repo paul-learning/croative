@@ -5,7 +5,7 @@ const createKidsReport = (KIDS, { esc, limit = 500, details = 80, render } = {})
   // Was eine Aufgabe übt. Karten ansehen, Paare finden, Häuser merken und Knochen zählen sind nicht dabei:
   // Dort kann man nichts falsch machen oder es geht ums Gedächtnis.
   const SKILLS = [
-    ['Hören und verstehen', ['ear', 'paint', 'bingo']],
+    ['Hören und verstehen', ['ear', 'paint', 'bingo', 'shadow']],
     ['Organe und Gelenke erkennen', ['name', 'body']],
     ['Wissen', ['job', 'task', 'quiz', 'fact', 'gaps', 'order', 'detective']],
     ['Lesen und verstehen', ['read', 'riddle', 'odd', 'basket', 'monster', 'cat', 'truth', 'look', 'sort']],
@@ -70,6 +70,7 @@ const createKidsReport = (KIDS, { esc, limit = 500, details = 80, render } = {})
         id: set.id,
         title: set.title,
         liest: set.liest,
+        locked: !!set.extra && !KIDS.playground(kid).includes(lang),
         times: Math.max(kid.done?.[set.id] || 0, full.length),
         stopped: rounds.length - full.length,
         seconds: seconds(rounds),
@@ -112,7 +113,7 @@ const createKidsReport = (KIDS, { esc, limit = 500, details = 80, render } = {})
       untracked: kid.log?.length >= limit ? 0 : games.reduce((a, x) => a + x.times, 0) - log.filter(x => x.e).length,
       cut: kid.log?.length > details,
       played: games.filter(x => x.times || x.stopped),
-      fresh: games.filter(x => !x.times && !x.stopped && x.liest === !!kid.liest && x.id !== 'own'),
+      fresh: games.filter(x => !x.times && !x.stopped && x.liest === !!kid.liest && x.id !== 'own' && !x.locked),
       skills,
       practise,
       solid,

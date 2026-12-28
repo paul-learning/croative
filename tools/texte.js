@@ -14,6 +14,7 @@ const { COURSE, COURSE_ES, AUDIO, KIDS, Logic, createKidsGames } = kurs(
     'kids-english.js',
     'kids-science.js',
     'kids-spanish.js',
+    'kids-extra.js',
     'kids-games.js'
   ],
   ['COURSE', 'COURSE_ES', 'AUDIO', 'KIDS', 'Logic', 'createKidsGames']

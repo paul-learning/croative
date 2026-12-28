@@ -251,6 +251,12 @@ test('Spielrunden der Kinder bleiben, wenn ein Gerät mit älterer App-Version s
     ]
   );
   assert.deepEqual(body.state.kids[0].done, { k1: 1 });
+  // Ebenso, für welche Fächer der Spielplatz freigeschaltet ist
+  const spiel = { t: 1, w: ['hr'] };
+  const { version } = (await call('GET', '/api/progress')).body;
+  await put(version, [{ ...body.state.kids[0], spiel }]);
+  await put(version + 1, [body.state.kids[0]]);
+  assert.deepEqual((await call('GET', '/api/progress')).body.state.kids[0].spiel, spiel);
   assert.match(body.app, /^[0-9a-f]{12}$/);
   const page = await (await fetch(url + '/', { headers: { cookie } })).text();
   assert.ok(page.includes(`<meta name="app" content="${body.app}">`), 'dieselbe Kennung steht in der Seite');

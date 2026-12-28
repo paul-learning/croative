@@ -4,7 +4,7 @@
 // words: Kroatisch → [Deutsch, Bild]. Bild: Emoji, '#rrggbb' Farbklecks, Zahl für so viele Äpfel, '@name' aus kids-art.js
 // sets: id nie ändern, daran hängt, was schon gespielt wurde.
 //   liest: false nur Bilder und Ton (Kind liest noch nicht), true mit Lesen und Schreiben
-//   extra: true gehört auf den Spielplatz, das sind bekannte Inhalte in anderer Spielform
+//   extra: true gehört auf den Spielplatz (siehe kids-extra.js)
 //   topics: [Name, Bild, Wörter] teilt w dort in Themen
 //   w: Wörter, frage: „Gdje je …?“ statt nur das Wort, spiele: [Art, wie oft] in dieser Reihenfolge
 const KIDS = {
@@ -203,14 +203,21 @@ const KIDS = {
     riddle: [null, 'Wer bin ich?'],
     odd: [null, 'Was gehört nicht in die Schultasche?'],
     spell: [null, 'Bau das Wort.'],
-    bingo: [null, 'Hör zu und tippe. Drei in einer Reihe sind ein Bingo!'],
+    bingo: [
+      'Hör zu und tippe auf das richtige Bild! Drei in einer Reihe sind ein Bingo.',
+      'Hör zu und tippe. Drei in einer Reihe sind ein Bingo!'
+    ],
     search: [null, 'Such die Wörter: Tippe auf den ersten und den letzten Buchstaben oder zieh einen Strich.'],
-    match: [null, 'Was gehört zusammen? Zieh eine Linie oder tippe beides an.'],
+    match: [
+      'Tippe auf einen Lautsprecher und hör zu. Zieh dann eine Linie zum richtigen Bild!',
+      'Was gehört zusammen? Zieh eine Linie oder tippe beides an.'
+    ],
     cross: [null, 'Löse das Kreuzworträtsel.'],
     secret: [null, 'Finde das Geheimwort, ohne den Drachen zu wecken!'],
-    sort: [null, 'In welche Kiste gehört das?'],
-    missing: [null, 'Was fehlt?'],
-    trail: [null, 'Würfle dich zum Schatz!'],
+    shadow: ['Hör zu! Welcher Schatten passt?', 'Welcher Schatten passt?'],
+    sort: ['Hör gut zu! In welche Kiste gehört das?', 'In welche Kiste gehört das?'],
+    missing: ['Schau dir alle Bilder gut an und tippe auf den Pfeil. Dann fehlt eins. Welches?', 'Was fehlt?'],
+    trail: ['Würfle dich zum Schatz! Tippe unterwegs auf das Bild, das du hörst.', 'Würfle dich zum Schatz!'],
     detective: [null, 'Finde die falschen Wörter.'],
     sentence: [null, 'Bau den Satz.'],
     monster: [null, 'Welches Monster ist es?'],
@@ -269,5 +276,10 @@ const KIDS = {
     const fits = Object.keys(KIDS.subjects).filter(x => kid.liest || KIDS.noText.includes(x));
     const mine = fits.filter(x => kid.fach?.w.includes(x));
     return mine.length ? mine : fits;
+  },
+  // Fächer, für die ein Erwachsener den Spielplatz freigeschaltet hat (kid.spiel, siehe store.js).
+  // Kinder von vor der Freischaltung haben noch keine Angabe: Was sie schon hatten, bleibt offen.
+  playground(kid) {
+    return KIDS.chosen(kid).filter(x => (kid.spiel ? kid.spiel.w : kid.liest ? ['en', 'sk'] : []).includes(x));
   }
 };

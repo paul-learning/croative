@@ -320,7 +320,7 @@
     {
       id: 'inhalte',
       title: 'Lerninhalte',
-      text: 'Sprachen, Lernweise und Fächer der Kinder',
+      text: 'Sprachen, Lernweise, Fächer und Spielplatz der Kinder',
       icon: ic.talk,
       view: () =>
         `<h2>Für dich</h2><p>Du kannst mehrere Sprachen ankreuzen. Zwischen den Reisen wechselst du oben auf der Startseite. Dein Lernstand bleibt erhalten, auch wenn du eine Sprache abwählst.</p>${picks(kidsOnly() ? [] : Logic.courses(S))}${kidsOnly() ? '' : `<h3>So lernst du</h3>${setup.modes(alone(), 'data-mode')}`}<h2>Für Kinder</h2>${kids.subjects() || '<p>Kinder haben eigene Spiele und eigene Fächer: Kroatisch, Spanisch und Englisch auch ganz ohne Lesen, dazu Sachkunde.</p>'}<button class="plain" data-tab="mehr/kinder">Kinder anlegen und verwalten</button><h2>Gut zu wissen</h2><div class="notice">${setup.NOTICE}</div>`
@@ -343,7 +343,13 @@
     <h2>Spiel</h2><label class="sw">Herzen: Fehler kosten ein Leben<input type="checkbox" id="o-hearts" data-opt="hearts" ${S.opts.hearts ? 'checked' : ''}></label><label class="sw">Töne bei richtig und falsch<input type="checkbox" id="o-sound" data-opt="sound" ${S.opts.sound ? 'checked' : ''}></label>
     <h2>Über die Stimmen</h2><p>Alle Aufnahmen sind mit Supertonic 3 (Supertone Inc.) künstlich erzeugt und können kleine Betonungsfehler haben. Im Zweifel hat die Familie recht.</p>`
     },
-    { id: 'kinder', title: 'Kinder', text: 'Anlegen und eigene Wörter', icon: ic.face, view: () => kids.settings() },
+    {
+      id: 'kinder',
+      title: 'Kinder',
+      text: 'Anlegen, Spielplatz und eigene Wörter',
+      icon: ic.face,
+      view: () => kids.settings()
+    },
     {
       id: 'handy',
       title: 'Erinnerung und App',

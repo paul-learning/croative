@@ -91,11 +91,11 @@ Oben links wechselst du zwischen deinem Konto und den Kindern. Angelegt werden s
 
 Für jedes Kind kreuzt du seine Fächer an: Kroatisch, Spanisch, Englisch und Sachkunde. Ohne Lesen gibt es Kroatisch, Spanisch und Englisch, dort wechselt das Kind über Fahnen statt über Wörter. Wer schon liest, übt bei Englisch beide Richtungen und schreibt die Wörter selbst. Eigene Wörter trägst du unter Einstellungen, „Kinder“ ein, eins pro Zeile (`window = Fenster`). Sie liegen nur im Lernstand, ohne Aufnahme spricht sie die Stimme des Geräts.
 
-Bei Englisch und Sachkunde gibt es für Kinder, die lesen, zusätzlich den „Spielplatz“: dieselben Wörter und Themen in anderer Spielform, etwa Bingo, Suchsel, Kreuzworträtsel, Geheimwort und Schatzsuche. Er steht unter den Lernspielen und rückt nach oben, sobald dort alles einmal gespielt ist. In den meisten dieser Spiele kommen Wörter, bei denen zuletzt ein Fehler dabei war, bevorzugt dran. Im Suchsel und beim Verbinden kann das Kind mit Stift oder Finger Linien ziehen oder einfach tippen.
+Zu jedem Fach gibt es einen „Spielplatz“: dieselben Wörter und Themen in anderer Spielform, etwa Bingo, Suchsel, Kreuzworträtsel und Schatzsuche. Ohne Lesen sind es Spiele nur mit Bildern und Ton. Du schaltest ihn je Kind und Fach frei, unter Einstellungen, „Kinder“ oder „Lerninhalte“. Vorher sieht das Kind ihn nicht. Nur bei Kindern, die ihn in Englisch und Sachkunde schon hatten, bleibt er dort offen, bis du das Häkchen wegnimmst. Er steht unter den Lernspielen und rückt nach oben, sobald dort alles einmal gespielt ist. In den meisten dieser Spiele kommen Wörter, bei denen zuletzt ein Fehler dabei war, bevorzugt dran. Im Suchsel und beim Verbinden kann das Kind mit Stift oder Finger Linien ziehen oder einfach tippen.
 
 Was die Kinder gespielt haben, zeigt die „Lernübersicht“ in den Einstellungen: Runden, Spielzeit heute, in den letzten 7 Tagen und insgesamt, was auf Anhieb klappt und welche Wörter noch Übung brauchen. Unter „Noch üben“ stehen öfter falsche Wörter zuerst, und ein Wort verschwindet, sobald es zweimal nacheinander ohne Fehler klappt. Unter „Du“ stehen deine eigenen Erfolge: Lernzeit von heute, Woche, Tagesziel, Lektionen und Wörter je Sprache. Jeder Erwachsene sieht nur sich und die eigenen Kinder. In der Ansicht der Kinder erscheint davon nichts. Nach einem Update lädt die App auf allen Geräten von selbst neu, wenn man zu ihr zurückkehrt. Ergebnisse je Wort bleiben für die letzten 80 Runden je Kind gespeichert, Zeiten für die letzten 500. Neue Spielarten brauchen dafür einen Eintrag in `SKILLS` in `public/kids-report.js`.
 
-Sets für den Spielplatz tragen `extra: true`. Neue Sets kommen in `public/kids-course.js`, englische in `public/kids-english.js`, spanische in `public/kids-spanish.js`, Sachkunde in `public/kids-science.js`. Texte dort selbst schreiben, nicht aus Arbeitsblättern übernehmen: Die sind urheberrechtlich geschützt, und das Repo ist öffentlich. Danach wie beim Kurs Aufnahmen erzeugen und `node tools/ids.js` ausführen. Die Namen der Kinder liegen nur im Lernstand, nie im Repo.
+Der Spielplatz für die Sprachen entsteht in `public/kids-extra.js` aus den Wörtern dieser Sets, der für Sachkunde steht dort. Neue Sets kommen in `public/kids-course.js`, englische in `public/kids-english.js`, spanische in `public/kids-spanish.js`, Sachkunde in `public/kids-science.js`. Texte dort selbst schreiben, nicht aus Arbeitsblättern übernehmen: Die sind urheberrechtlich geschützt, und das Repo ist öffentlich. Danach wie beim Kurs Aufnahmen erzeugen und `node tools/ids.js` ausführen. Die Namen der Kinder liegen nur im Lernstand, nie im Repo.
 
 ## Sicherung
 
@@ -132,7 +132,7 @@ Danach `node tools/ids.js` ausführen und mit einchecken. Das merkt sich die neu
 | `public/exercises.js` | Aufgaben bauen und Antworten bewerten |
 | `public/store.js` | Lernstand speichern und zwischen Geräten zusammenführen |
 | `public/app.js`, `art.js` | Bildschirm und Bedienung, Bilder |
-| `public/kids-course.js`, `kids-english.js`, `kids-science.js`, `kids-spanish.js`, `kids-games.js` | Inhalte für die Kinder und Aufgaben daraus bauen |
+| `public/kids-course.js`, `kids-english.js`, `kids-science.js`, `kids-spanish.js`, `kids-extra.js`, `kids-games.js` | Inhalte für die Kinder und Aufgaben daraus bauen |
 | `public/kids.js`, `kids.css`, `kids-art.js` | Kinderbereich: Auswahl, Spiele, Aussehen, Bilder |
 | `public/kids-report.js` | Lernübersicht: Spielrunden der Kinder auswerten und anzeigen |
 | `public/own-report.js` | Lernübersicht: eigene Erfolge des Erwachsenen |

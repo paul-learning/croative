@@ -4,7 +4,15 @@ const assert = require('node:assert');
 const kurs = require('../tools/kurs.js');
 
 const { KIDS, KidsArt, createKidsGames } = kurs(
-  ['kids-course.js', 'kids-english.js', 'kids-science.js', 'kids-spanish.js', 'kids-games.js', 'kids-art.js'],
+  [
+    'kids-course.js',
+    'kids-english.js',
+    'kids-science.js',
+    'kids-spanish.js',
+    'kids-extra.js',
+    'kids-games.js',
+    'kids-art.js'
+  ],
   ['KIDS', 'KidsArt', 'createKidsGames']
 );
 const { build, spoken, letters, chars, written, hint, wrongArticle } = createKidsGames(KIDS);
@@ -21,7 +29,7 @@ test('jedes Fach hat seine Sets mit und ohne Lesen, jede Anleitung ist da', () =
       count(false, 'en'),
       count(true, 'sk')
     ],
-    [5, 5, 6, 5, 17, 6, 16]
+    [13, 11, 14, 11, 17, 12, 16]
   );
   for (const s of KIDS.sets) for (const [k] of s.spiele) assert.ok(KIDS.help[k][s.liest ? 1 : 0], `${s.id} ${k}`);
 });
@@ -99,24 +107,32 @@ test('Spielplatz: Rätsel gehen auf, Bingo und Schatzsuche haben genug Aufgaben'
           const rows = Array.from({ length: s.rows }, (_, r) =>
             Array.from({ length: s.cols }, (_, c) => at.get([r, c].join()) || ' ')
           );
-          const lines = [...rows.map(r => r.join('')), ...rows[0].map((_, c) => rows.map(r => r[c]).join(''))];
-          const runs = lines.flatMap(l => l.split(' ')).filter(x => x.length > 1);
-          assert.deepEqual(runs.sort(), s.words.map(x => chars(x.w).join('')).sort(), info);
+          const lines = [...rows.map(r => r.join('|')), ...rows[0].map((_, c) => rows.map(r => r[c]).join('|'))];
+          const runs = lines.flatMap(l => l.split('| |').map(x => x.split('|').filter(c => c.trim())));
+          // Einzelne Buchstaben sind die Kreuzungen, lj und nj zählen als einer
+          const found = runs.filter(x => x.length > 1).map(x => x.join(''));
+          assert.deepEqual(found.sort(), s.words.map(x => chars(x.w).join('')).sort(), info);
         }
         if (s.t === 'match') assert.deepEqual([...s.left].sort(), [...s.right].sort(), info);
-        if (s.t === 'match') assert.equal(new Set(s.left.map(w => KIDS.words[w][0])).size, 5, info);
+        if (s.t === 'match') assert.equal(new Set(s.left.map(w => KIDS.words[w][0])).size, set.liest ? 5 : 4, info);
+        if (!set.liest && ['bingo', 'match'].includes(s.t)) {
+          const pics = (s.w || s.left).map(w => KIDS.words[w][1]);
+          assert.ok(!(pics.includes('🍎') && pics.some(p => typeof p === 'number')), info);
+        }
         if (s.t === 'bingo') assert.ok(new Set(s.w).size === 9 && s.order.length === 9, info);
         if (s.t === 'secret')
           assert.ok(
-            chars(s.word).every(c => s.abc.includes(c)),
+            s.keys.every(c => s.abc.includes(c)),
             info
           );
-        if (s.t === 'sort') assert.ok(s.items.length > 5 && s.items.every(([x, i]) => x && s.boxes[i]), info);
+        if (s.t === 'sort')
+          assert.ok(s.items.length >= (set.liest ? 6 : 5) && s.items.every(([x, i]) => x && s.boxes[i]), info);
         if (s.t === 'sort') {
-          assert.ok(!s.items.some(([x]) => ['en:orange', 'en:fish'].includes(x)), info);
-          assert.ok(!['Clothes', 'My things'].every(x => s.boxes.some(b => b[0] === x)), info);
+          assert.ok(!s.items.some(([x]) => set.unsure?.includes(x)), info);
+          assert.ok(!set.clash?.some(p => p.every(x => s.boxes.some(b => b[0] === x))), info);
         }
-        if (s.t === 'missing') assert.ok(s.left.length === 5 && !s.left.includes(s.a) && s.opts.includes(s.a), info);
+        if (s.t === 'missing')
+          assert.ok(s.left.length === (set.liest ? 5 : 3) && !s.left.includes(s.a) && s.opts.includes(s.a), info);
         if (s.t === 'detective') {
           assert.equal(new Set(s.tiles).size, s.tiles.length, info);
           for (const p of s.parts.filter((_, i) => i % 2)) assert.ok(p.length === 2 && p[0] !== p[1], info);
@@ -143,6 +159,22 @@ test('Spielplatz nimmt Wörter, die zuletzt nicht geklappt haben, bevorzugt', ()
     );
     assert.equal(new Set(words).size, 5);
   }
+});
+
+test('Kroatisch schreiben: Haken dürfen fehlen, andere Buchstaben nicht', () => {
+  for (const x of ['mačka', 'macka', ' Mačka ']) assert.ok(written('mačka', x), x);
+  for (const x of ['maka', 'mašta', '']) assert.ok(!written('mačka', x), x);
+  assert.equal(hint('škola', 'skala').join(''), 'šk___');
+});
+
+test('Freischaltung: ohne Angabe bleibt offen, was es schon gab', () => {
+  assert.deepEqual(KIDS.playground({ liest: true }), ['en', 'sk']);
+  assert.deepEqual(KIDS.playground({ liest: false }), []);
+  assert.deepEqual(KIDS.playground({ liest: true, spiel: { t: 1, w: [] } }), []);
+  assert.deepEqual(KIDS.playground({ liest: false, spiel: { t: 1, w: ['hr', 'sk'] } }), ['hr']);
+  assert.deepEqual(KIDS.playground({ liest: true, spiel: { t: 1, w: ['hr', 'es'] }, fach: { t: 1, w: ['es'] } }), [
+    'es'
+  ]);
 });
 
 test('lj, nj und dž sind ein Buchstabe', () => {

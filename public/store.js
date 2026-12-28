@@ -43,7 +43,8 @@ const Store = (() => {
   // Kinder: { id, name, liest, t: letzte Änderung, done: { Set: wie oft gespielt }, weg: entfernt,
   //   log: letzte Spielrunden (siehe mergeLog), fehlt ohne Runden,
   //   en: { t: letzte Änderung, w: [[Englisch, Deutsch]] } eigene Wörter, fehlt ohne eigene,
-  //   fach: { t: letzte Änderung, w: ['hr', 'es'] } gewählte Fächer, fehlt ohne Auswahl (dann alle) }.
+  //   fach: { t: letzte Änderung, w: ['hr', 'es'] } gewählte Fächer, fehlt ohne Auswahl (dann alle),
+  //   spiel: { t: letzte Änderung, w: ['hr', 'es'] } Fächer mit freigeschaltetem Spielplatz (siehe KIDS.playground) }.
   // Name und Einstellung vom neueren Eintrag. Entfernte bleiben als leerer Eintrag, sonst brächte ein Gerät sie zurück.
   function mergeKids(a, b) {
     const out = {};
@@ -54,18 +55,26 @@ const Store = (() => {
       const done = { ...obj(o?.done) };
       for (const [set, n] of Object.entries(obj(k.done))) done[set] = Math.max(num(done[set]), num(n));
       const base = { id: k.id, name: neu.name, liest: !!neu.liest, t: num(neu.t) };
-      // Eigene Wörter und Fächer haben eine eigene Zeit. So löscht ein Gerät mit alter App-Version, das sie nicht kennt, sie nicht.
+      // Eigene Wörter, Fächer und Spielplatz haben eine eigene Zeit. So löscht ein Gerät mit alter App-Version, das sie nicht kennt, sie nicht.
       const newest = field => {
         const [e, f] = [o?.[field], k[field]].map(x => (Array.isArray(x?.w) ? x : null));
         return e && f ? (num(f.t) > num(e.t) ? f : e) : e || f;
       };
       const en = newest('en'),
-        fach = newest('fach');
+        fach = newest('fach'),
+        spiel = newest('spiel');
       const log = mergeLog(o?.log, k.log);
       out[k.id] =
         o?.weg || k.weg
           ? { ...base, name: '', done: {}, weg: true }
-          : { ...base, done, ...(en ? { en } : {}), ...(fach ? { fach } : {}), ...(log.length ? { log } : {}) };
+          : {
+              ...base,
+              done,
+              ...(en ? { en } : {}),
+              ...(fach ? { fach } : {}),
+              ...(spiel ? { spiel } : {}),
+              ...(log.length ? { log } : {})
+            };
     }
     return Object.values(out).sort((x, y) => (x.id < y.id ? -1 : 1));
   }
