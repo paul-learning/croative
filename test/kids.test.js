@@ -12,8 +12,16 @@ const { build, spoken, letters, written, hint, wrongArticle } = createKidsGames(
 test('jedes Fach hat seine Sets mit und ohne Lesen, jede Anleitung ist da', () => {
   const count = (liest, lang) => KIDS.sets.filter(s => s.liest === liest && s.lang === lang).length;
   assert.deepEqual(
-    [count(true), count(false), count(true, 'es'), count(false, 'es'), count(true, 'en'), count(true, 'sk')],
-    [5, 5, 6, 5, 9, 8]
+    [
+      count(true),
+      count(false),
+      count(true, 'es'),
+      count(false, 'es'),
+      count(true, 'en'),
+      count(false, 'en'),
+      count(true, 'sk')
+    ],
+    [5, 5, 6, 5, 9, 6, 8]
   );
   for (const s of KIDS.sets) for (const [k] of s.spiele) assert.ok(KIDS.help[k][s.liest ? 1 : 0], `${s.id} ${k}`);
 });
@@ -70,10 +78,10 @@ test('jeder gesprochene Text ist nur einmal und mit Sprache aufgeführt', () => 
 test('Fächer: ohne Auswahl alles, was passt, sonst die gewählten, nie gar keins', () => {
   const all = ['hr', 'es', 'en', 'sk'];
   assert.deepEqual(KIDS.chosen({ liest: true }), all);
-  assert.deepEqual(KIDS.chosen({ liest: false }), ['hr', 'es']);
+  assert.deepEqual(KIDS.chosen({ liest: false }), ['hr', 'es', 'en']);
   assert.deepEqual(KIDS.chosen({ liest: true, fach: { t: 1, w: ['sk', 'es'] } }), ['es', 'sk']);
-  assert.deepEqual(KIDS.chosen({ liest: false, fach: { t: 1, w: ['en', 'es'] } }), ['es']);
-  assert.deepEqual(KIDS.chosen({ liest: false, fach: { t: 1, w: ['en'] } }), ['hr', 'es']);
+  assert.deepEqual(KIDS.chosen({ liest: false, fach: { t: 1, w: ['sk', 'es'] } }), ['es']);
+  assert.deepEqual(KIDS.chosen({ liest: false, fach: { t: 1, w: ['sk'] } }), ['hr', 'es', 'en']);
 });
 
 test('Spanisch: Frage mit Artikel, Schreiben ohne Akzente und mit richtigem Artikel', () => {
@@ -82,6 +90,13 @@ test('Spanisch: Frage mit Artikel, Schreiben ohne Akzente und mit richtigem Arti
   for (const x of ['pájaro', 'pajaro', ' El Pájaro ']) assert.ok(written('es:pájaro', x), x);
   for (const x of ['la pájaro', 'pajero', '']) assert.ok(!written('es:pájaro', x), x);
   assert.equal(hint('es:plátano', 'platino').join(''), 'plát___');
+});
+
+test('Englisch: Frage mit „the“, außer bei Mama, Papa, Oma und Opa', () => {
+  assert.equal(KIDS.question('en:dog'), 'en:Where is the dog?');
+  assert.equal(KIDS.question('en:baby'), 'en:Where is the baby?');
+  assert.equal(KIDS.question('en:mummy'), 'en:Where is mummy?');
+  assert.equal(KIDS.question('pas'), 'Gdje je pas?');
 });
 
 test('Kleidungsstücke gibt es als Bild', () => {

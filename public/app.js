@@ -323,7 +323,7 @@
       text: 'Sprachen, Lernweise und Fächer der Kinder',
       icon: ic.talk,
       view: () =>
-        `<h2>Für dich</h2><p>Du kannst mehrere Sprachen ankreuzen. Zwischen den Reisen wechselst du oben auf der Startseite. Dein Lernstand bleibt erhalten, auch wenn du eine Sprache abwählst.</p>${picks(kidsOnly() ? [] : Logic.courses(S))}${kidsOnly() ? '' : `<h3>So lernst du</h3>${setup.modes(alone(), 'data-mode')}`}<h2>Für Kinder</h2>${kids.subjects() || '<p>Kinder haben eigene Spiele und eigene Fächer: Kroatisch und Spanisch auch ganz ohne Lesen, dazu Englisch und Sachkunde.</p>'}<button class="plain" data-tab="mehr/kinder">Kinder anlegen und verwalten</button><h2>Gut zu wissen</h2><div class="notice">${setup.NOTICE}</div>`
+        `<h2>Für dich</h2><p>Du kannst mehrere Sprachen ankreuzen. Zwischen den Reisen wechselst du oben auf der Startseite. Dein Lernstand bleibt erhalten, auch wenn du eine Sprache abwählst.</p>${picks(kidsOnly() ? [] : Logic.courses(S))}${kidsOnly() ? '' : `<h3>So lernst du</h3>${setup.modes(alone(), 'data-mode')}`}<h2>Für Kinder</h2>${kids.subjects() || '<p>Kinder haben eigene Spiele und eigene Fächer: Kroatisch, Spanisch und Englisch auch ganz ohne Lesen, dazu Sachkunde.</p>'}<button class="plain" data-tab="mehr/kinder">Kinder anlegen und verwalten</button><h2>Gut zu wissen</h2><div class="notice">${setup.NOTICE}</div>`
     },
     {
       id: 'lernen',

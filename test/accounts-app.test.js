@@ -2,6 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { openApp } = require('./browser.js');
+const { until } = require('./hilfe.js');
 
 async function signIn(page, name, password) {
   await page.fill('#n', name);
@@ -22,6 +23,7 @@ const message = (page, id, text) => page.locator(id).filter({ hasText: text }).w
 async function menu(page, id) {
   await page.click('#go-mehr');
   await page.click('#m-' + id);
+  await page.locator('#m-back').waitFor(); // die Seite erscheint erst kurz nach dem Klick
 }
 
 test('Passwort ändern, Gast anlegen, als Gast anmelden, Gast entfernen', async t => {
@@ -192,10 +194,16 @@ async function newGuest(t) {
   await page.fill('#p', 'gast-passwort');
   await page.click('button');
   await page.getByRole('heading', { name: 'Hallo, Marta!' }).waitFor();
-  const state = async () => {
-    await page.waitForLoadState('networkidle');
-    return (await page.evaluate(async () => (await fetch('/api/progress')).json())).state;
-  };
+  // Gespeichert wird im Hintergrund, deshalb warten, bis der erwartete Stand von marta auf dem Server liegt
+  const state = check =>
+    until(
+      'gespeicherter Stand des Gasts',
+      async () => {
+        const s = (await page.evaluate(async () => (await fetch('/api/progress')).json())).state;
+        return s && check(s) && s;
+      },
+      10e3
+    );
   return { ...app, state };
 }
 
@@ -209,8 +217,9 @@ test('Einrichtung: eigene Inhalte, Kinder mit Fächern, Hinweis, später ändern
   await page.check('#reads-0-ja');
   await page.uncheck('#fach-0-sk');
   await page.uncheck('#fach-1-hr');
+  await page.uncheck('#fach-1-en');
   assert.ok(await page.locator('#fach-1-es').isDisabled(), 'ein Fach bleibt immer an');
-  assert.equal(await page.locator('#fach-1-en').count(), 0, 'Englisch nur für Kinder, die lesen');
+  assert.equal(await page.locator('#fach-1-sk').count(), 0, 'Sachkunde nur für Kinder, die lesen');
   await page.click('#kids-0');
   await page.click('#kids-2');
   assert.equal(await page.inputValue('#setup-name-0'), 'Lea', 'Eingetipptes bleibt');
@@ -223,15 +232,15 @@ test('Einrichtung: eigene Inhalte, Kinder mit Fächern, Hinweis, später ändern
   await page.getByText('¡Hola! Ich bin Pjega.').waitFor();
   assert.equal(await page.title(), 'Spanisch lernen');
   assert.deepEqual(await page.locator('#who option').allInnerTexts(), ['Marta', 'Lea', 'Kind 2', 'Kinder verwalten']);
-  const s = await state();
+  const s = await state(x => x.kids.length === 2);
   assert.deepEqual([s.opts.courses, s.opts.setup, s.opts.ohne], [['es'], 'fertig', false]);
   assert.deepEqual(
     s.kids.map(k => [k.name, k.liest, k.fach.w]),
     [
       ['Lea', true, ['hr', 'es', 'en']],
-      ['Kind 2', false, ['es', 'en', 'sk']]
+      ['Kind 2', false, ['es', 'sk']]
     ],
-    'Englisch und Sachkunde warten, bis das Kind liest'
+    'Sachkunde wartet, bis das Kind liest'
   );
 
   await page.reload();
@@ -282,8 +291,7 @@ test('Einrichtung überspringen und später nachholen', async t => {
   await page.getByText('Die Inhalte sind mit KI erstellt.').waitFor();
   await page.click('#setup-done');
   await page.getByText('Bok! Ich bin Pjega.').waitFor();
-  const skipped = await state();
-  assert.equal(skipped.opts.setup, 'spaeter');
+  const skipped = await state(s => s.opts.setup === 'spaeter');
   assert.deepEqual(skipped.kids, []);
   await page.reload();
   await page.click('#setup-start');
@@ -293,7 +301,7 @@ test('Einrichtung überspringen und später nachholen', async t => {
   await page.click('#setup-done');
   await page.waitForSelector('#go-mehr');
   assert.equal(await page.locator('#setup-start').count(), 0);
-  assert.equal((await state()).opts.setup, 'fertig');
+  await state(s => s.opts.setup === 'fertig');
   assert.deepEqual(errors, []);
 });
 
@@ -318,7 +326,7 @@ test('Erwachsene lernen ohne Lesen: deutlich zu sehen, mit eigener Auswertung un
     Date.now = () => now() + 20e3; // lange genug gespielt
   });
   await page.click('.k-quit');
-  const s = await state();
+  const s = await state(x => x.kids[0]?.log?.length);
   assert.deepEqual(
     s.kids.map(k => [k.id, k.log.length]),
     [['ich-0', 1]]
@@ -370,7 +378,7 @@ test('Konto nur für Kinder: keine eigene Reise, Kind auswählen, später selbst
   await page.getByRole('heading', { name: 'Wer lernt heute?' }).waitFor();
   assert.deepEqual(await page.locator('nav button').allInnerTexts(), ['Kinder', 'Erfolge']);
   assert.equal(await page.locator('header .stat, .langs').count(), 0);
-  assert.equal((await state()).opts.nurKinder, true);
+  await state(s => s.opts.nurKinder && s.kids.length === 1);
   await page.click('#nav-erfolge');
   await page.getByText('Hier hat Tin noch nichts gespielt.').waitFor();
   await menu(page, 'uebersicht');
@@ -383,7 +391,7 @@ test('Konto nur für Kinder: keine eigene Reise, Kind auswählen, später selbst
   await page.check('#c-es');
   await page.click('#nav-lernen');
   await page.getByText('¡Hola! Ich bin Pjega.').waitFor();
-  const { opts } = await state();
+  const { opts } = await state(s => !s.opts.nurKinder);
   assert.deepEqual([opts.nurKinder, opts.courses], [false, ['es']]);
   assert.deepEqual(errors, []);
 });
@@ -400,7 +408,7 @@ test('„nur Kinder“ angekreuzt und doch übersprungen legt kein Kind an', asy
   await page.click('#setup-next');
   await page.click('#setup-done');
   await page.locator('#setup-start').waitFor();
-  const s = await state();
+  const s = await state(x => x.opts.setup);
   assert.deepEqual([s.kids, s.opts.nurKinder, s.opts.setup], [[], false, 'spaeter']);
   // Danach in den Einstellungen gewählt: Der Hinweis auf die Einrichtung verschwindet
   await menu(page, 'inhalte');
