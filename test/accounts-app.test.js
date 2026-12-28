@@ -22,6 +22,7 @@ const message = (page, id, text) => page.locator(id).filter({ hasText: text }).w
 async function menu(page, id) {
   await page.click('#go-mehr');
   await page.click('#m-' + id);
+  await page.locator('#m-back').waitFor(); // die Seite erscheint erst kurz nach dem Klick
 }
 
 test('Passwort ändern, Gast anlegen, als Gast anmelden, Gast entfernen', async t => {
