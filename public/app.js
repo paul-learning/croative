@@ -408,7 +408,7 @@
       )
       .join('')}${setup.none('data-pick="keine"', kidsOnly())}</div>`;
   // Neue Gäste richten sich zuerst ein. Wer schon gelernt oder Kinder angelegt hat, wird nicht gefragt.
-  const untouched = () => !S.opts.courses && !xp() && !children()?.length;
+  const untouched = () => !S.opts.courses && !kidsOnly() && !xp() && !children()?.length;
   const asks = () => setup.isOpen() || (Store.user && !Store.admin && !S.opts.setup && untouched());
   const later = () =>
     S.opts.setup === 'spaeter' && untouched()

@@ -24,12 +24,15 @@ const createSetup = ({ esc, dog, courses, name, render, done }) => {
       'Dieses Konto ist nur für die Kinder da, ohne eigene Reise'
     );
 
+  // Zählt nur, wenn der erste Schritt nicht übersprungen wurde
+  const only = () => x.nurKinder && !x.skipped[1];
+
   function child(k, i) {
     const fits = Object.entries(KIDS.subjects).filter(([s]) => k.liest || KIDS.noText.includes(s));
     const mine = KIDS.chosen({ liest: k.liest, fach: { w: k.fach } });
     const radio = (liest, title) =>
       `<label><input type="radio" name="reads-${i}" id="reads-${i}-${liest ? 'ja' : 'nein'}" data-set="reads" data-i="${i}" value="${liest ? 1 : ''}" ${k.liest === liest ? 'checked' : ''}>${title}</label>`;
-    return `<div class="k-row" role="group" aria-label="Kind ${i + 1}"><label class="k-name">Name<input id="setup-name-${i}" data-set="name" data-i="${i}" maxlength="20" autocomplete="off" placeholder="Kind ${i + 1}" value="${esc(k.name)}"></label><fieldset class="k-pick"><legend>Spiele</legend>${radio(false, 'Ohne Lesen')}${radio(true, 'Mit Lesen')}</fieldset><fieldset class="k-pick"><legend>Fächer</legend>${fits
+    return `<div class="k-row" role="group" aria-label="Kind ${i + 1}"><label class="k-name">Name oder Spitzname<input id="setup-name-${i}" data-set="name" data-i="${i}" maxlength="20" autocomplete="off" placeholder="Kind ${i + 1}" value="${esc(k.name)}"></label><fieldset class="k-pick"><legend>Spiele</legend>${radio(false, 'Ohne Lesen')}${radio(true, 'Mit Lesen')}</fieldset><fieldset class="k-pick"><legend>Fächer</legend>${fits
       .map(
         ([s, title]) =>
           `<label><input type="checkbox" id="fach-${i}-${s}" data-set="fach" data-i="${i}" value="${s}" ${mine.includes(s) ? 'checked' : ''} ${mine.length === 1 && mine[0] === s ? 'disabled' : ''}>${title}</label>`
@@ -45,8 +48,8 @@ const createSetup = ({ esc, dog, courses, name, render, done }) => {
         .join('')}${none('data-set="keine"', x.nurKinder)}</div>
       ${x.nurKinder ? '' : `<h2>Wie möchtest du lernen?</h2>${modes(x.ohne, 'data-set="mode" value')}`}
       <button class="cta" id="setup-next" data-set="next" ${x.courses.length || x.nurKinder ? '' : 'disabled'}>Weiter</button>`,
-    2: () => `<h1 tabindex="-1">${x.nurKinder ? 'Welche Kinder lernen?' : 'Lernen Kinder mit?'}</h1><p>Jedes Kind bekommt eigene Spiele ohne Punkte. Wie viele sind es?</p>
-      <div class="k-count" role="group" aria-label="Anzahl der Kinder">${Array.from({ length: MAX + 1 }, (_, n) => `<button id="kids-${n}" data-set="count" data-n="${n}" aria-pressed="${x.kids.length === n}" ${x.nurKinder && !n ? 'disabled' : ''}>${n || 'Keins'}</button>`).join('')}</div>
+    2: () => `<h1 tabindex="-1">${only() ? 'Welche Kinder lernen?' : 'Lernen Kinder mit?'}</h1><p>Jedes Kind bekommt eigene Spiele ohne Punkte. Wie viele sind es?</p><p class="note">Ein Spitzname reicht. Den Namen sieht in der App nur, wer sich in diesem Konto anmeldet, und außerdem, wer Zugriff auf den Server hat.</p>
+      <div class="k-count" role="group" aria-label="Anzahl der Kinder">${Array.from({ length: MAX + 1 }, (_, n) => `<button id="kids-${n}" data-set="count" data-n="${n}" aria-pressed="${x.kids.length === n}" ${only() && !n ? 'disabled' : ''}>${n || 'Keins'}</button>`).join('')}</div>
       ${x.kids.map(child).join('')}
       <button class="cta" id="setup-next" data-set="next">Weiter</button>`,
     3: () => `<h1 tabindex="-1">Gut zu wissen</h1><div class="notice">${NOTICE}</div><p>Sprachen, Lernweise und Kinder kannst du jederzeit in den Einstellungen unter „Lerninhalte“ ändern.</p>
@@ -68,15 +71,27 @@ const createSetup = ({ esc, dog, courses, name, render, done }) => {
     x.kids = all.slice(0, n);
     x.rest = all.slice(n);
   }
+  // Ein Konto nur für Kinder beginnt mit einem Kind. Überlegt man es sich anders, verschwindet es wieder, solange es keinen Namen hat.
+  function firstChild() {
+    if (x.step !== 1) return;
+    if (only() && !x.kids.length) {
+      setCount(1);
+      x.auto = true;
+    } else if (!only() && x.auto && x.kids.length === 1 && !x.kids[0].name.trim()) {
+      setCount(0);
+      x.auto = false;
+    }
+  }
   const DO = {
     next() {
       x.skipped[x.step] = false;
-      if (x.nurKinder && !x.kids.length) setCount(1);
+      firstChild();
       go(x.step + 1);
     },
     back: () => go(x.step - 1),
     skip() {
       x.skipped[x.step] = true; // Eingetipptes bleibt stehen, falls man zurückgeht
+      firstChild();
       go(x.step + 1);
     },
     count(b) {
@@ -89,7 +104,7 @@ const createSetup = ({ esc, dog, courses, name, render, done }) => {
       const result = {
         courses: x.skipped[1] ? [] : x.courses,
         ohne: x.ohne,
-        nurKinder: x.nurKinder && !x.skipped[1],
+        nurKinder: only(),
         kids: (x.skipped[2] ? [] : x.kids).map((k, i) => ({ ...k, name: k.name.trim() || `Kind ${i + 1}` }))
       };
       x = fresh();

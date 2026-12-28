@@ -45,8 +45,8 @@ window.Reminder = (() => {
         el(
           'p',
           on
-            ? `Dieses Gerät erinnert dich täglich um ${mine.time} Uhr, außer du hast schon geübt.`
-            : 'Eine Nachricht am Tag, und nur, wenn du noch nicht geübt hast.'
+            ? `Dieses Gerät erinnert dich täglich um ${mine.time} Uhr, außer es wurde schon geübt.`
+            : 'Eine Nachricht am Tag, und nur, wenn noch nicht geübt wurde.'
         )
       );
     if (denied)

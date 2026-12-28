@@ -387,3 +387,25 @@ test('Konto nur für Kinder: keine eigene Reise, Kind auswählen, später selbst
   assert.deepEqual([opts.nurKinder, opts.courses], [false, ['es']]);
   assert.deepEqual(errors, []);
 });
+
+test('„nur Kinder“ angekreuzt und doch übersprungen legt kein Kind an', async t => {
+  const { page, state } = await newGuest(t);
+  await page.check('#c-keine');
+  await page.click('#setup-next');
+  await page.getByText('Ein Spitzname reicht.').waitFor();
+  await page.click('#setup-back');
+  await page.click('#setup-skip');
+  assert.equal(await page.locator('#setup-name-0').count(), 0);
+  assert.ok(await page.locator('#kids-0').isEnabled());
+  await page.click('#setup-next');
+  await page.click('#setup-done');
+  await page.locator('#setup-start').waitFor();
+  const s = await state();
+  assert.deepEqual([s.kids, s.opts.nurKinder, s.opts.setup], [[], false, 'spaeter']);
+  // Danach in den Einstellungen gewählt: Der Hinweis auf die Einrichtung verschwindet
+  await menu(page, 'inhalte');
+  await page.check('#c-keine');
+  await page.click('#nav-lernen');
+  await page.locator('#hub-kinder').waitFor();
+  assert.equal(await page.locator('#setup-start').count(), 0);
+});

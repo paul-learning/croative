@@ -60,7 +60,7 @@ Einen unbekannten Namen legt der Befehl als neuen Gast an.
 Du legst für jeden Erwachsenen einen Gastzugang an. Beim ersten Anmelden führt die App in drei kurzen Schritten durch die Einrichtung:
 
 1. Was möchtest du lernen (Kroatisch, Spanisch oder beides), mit oder ohne Lesen? Oder nichts, wenn in dem Konto nur Kinder lernen.
-2. Wie viele Kinder lernen mit? Für jedes Kind Name, Spiele mit oder ohne Lesen und die Fächer.
+2. Wie viele Kinder lernen mit? Für jedes Kind ein Name (ein Spitzname reicht), Spiele mit oder ohne Lesen und die Fächer.
 3. Ein Hinweis: Die Inhalte sind mit KI erstellt und nicht fachlich oder pädagogisch geprüft. Die App unterstützt nur, und Kinder sollten begleitet werden.
 
 Schritt 1 und 2 lassen sich einzeln überspringen. Wer beide überspringt, lernt erst einmal Kroatisch und sieht auf der Startseite den Knopf „Jetzt einrichten“. Ändern lässt sich alles jederzeit unter Einstellungen, „Lerninhalte“, auch für dein eigenes Konto. Dort steht auch der Hinweis.
