@@ -747,6 +747,8 @@ test('Spielplatz freischalten: neue Kinder haben ihn erst nach dem Häkchen, je 
   // „Kann schon lesen“ schaltet nichts frei
   const second = page.locator('[data-kid-reads=alt]');
   await second.uncheck();
+  const off = await saved(x => x.kids.find(k => k.id === 'alt')?.liest === false);
+  assert.equal(off.kids.find(k => k.id === 'alt').spiel, undefined, 'speichert keine Freischaltung');
   assert.deepEqual(await ida(), [false, false, false]);
   await second.check();
   assert.deepEqual(await ida(), [false, false, false, false]);
