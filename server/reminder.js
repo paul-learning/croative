@@ -63,9 +63,13 @@ function latest({ time, tz }, now) {
 }
 
 // Heute schon gelernt? Wer ohne Lesen lernt, sammelt keine Punkte, seine Runden stehen unter „ich-“ (siehe public/kids.js).
+// Lernen in dem Konto nur die Kinder, zählen deren Runden.
 const learned = (s, day, tz) =>
   practised(s, day) ||
-  (s.kids || []).some(k => k?.id?.startsWith('ich-') && k.log?.some(x => x.e && local(tz, new Date(x.t)).day === day));
+  (s.kids || []).some(
+    k =>
+      (s.opts?.nurKinder || k?.id?.startsWith('ich-')) && k?.log?.some(x => x.e && local(tz, new Date(x.t)).day === day)
+  );
 
 module.exports = db => {
   // Das Schlüsselpaar entsteht beim ersten Start und bleibt in der Datenbank auf dem Server.
@@ -153,6 +157,8 @@ module.exports = db => {
       { day } = local(r?.tz || 'Europe/Berlin', new Date());
     if (learned(s, day, r?.tz || 'Europe/Berlin'))
       return { title: 'Für heute geschafft. Bravo!', body: 'Morgen geht es weiter.' };
+    if (s.opts?.nurKinder)
+      return { title: 'Zeit für eine Runde mit den Kindern', body: 'Eine kurze Runde reicht. Pjega wartet schon.' };
     // Ohne Lesen gibt es weder Serie noch Wiederholungen
     const alone = s.opts?.ohne,
       n = alone ? 0 : streak(s, day);

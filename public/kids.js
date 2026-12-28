@@ -190,12 +190,22 @@ const createKids = app => {
       .join('')}</div></div></main>`;
   }
 
+  // Startseite eines Kontos, in dem nur Kinder lernen: Wer ist dran?
+  function hub() {
+    const all = list();
+    return `<div class="k-hello">${dog('yay')}<h1>${all.length ? 'Wer lernt heute?' : 'Wer lernt hier?'}</h1></div>${all
+      .map(k => btn('open', k.id, `<b>${esc(k.name)}</b><b aria-hidden="true">›</b>`, 'k-open'))
+      .join('')}${
+      all.length ? '' : '<p>Noch ist kein Kind angelegt.</p>'
+    }<div class="setup-more"><button class="plain" id="hub-kinder" data-tab="mehr/kinder">${all.length ? 'Kinder verwalten' : 'Kind anlegen'}</button><button class="plain" id="hub-inhalte" data-tab="mehr/inhalte">Selbst mitlernen</button></div>`;
+  }
+
   // ---------- Verwaltung in den Einstellungen ----------
   function settings() {
     // Beim Neuzeichnen behalten, was schon eingetippt ist
     const typed = $('#kid-name')?.value || '',
       checked = $('#kid-reads')?.checked;
-    return `<p>Eigene Spiele ohne Punkte, Serie und Erinnerung. Oben links wechselst du zwischen dir und den Kindern.</p>${list()
+    return `<p>Eigene Spiele ohne Punkte und Serie. Oben links wechselst du zwischen dir und den Kindern.</p>${list()
       .map(k => {
         const own = sets(k).filter(s => KIDS.chosen(k).includes(s.lang || 'hr')),
           n = own.filter(s => k.done?.[s.id]).length;
@@ -203,7 +213,7 @@ const createKids = app => {
       })
       .join(
         ''
-      )}<form id="kid-form"><label for="kid-name">Name des Kindes</label><input id="kid-name" maxlength="20" autocomplete="off" value="${esc(typed)}"><label class="sw">Kann schon lesen<input type="checkbox" id="kid-reads" ${checked ? 'checked' : ''}></label><button class="plain">Kind hinzufügen</button><p id="kid-note" role="status">${esc(note)}</p></form>`;
+      )}<form id="kid-form"><label for="kid-name">Name des Kindes, ein Spitzname reicht</label><input id="kid-name" maxlength="20" autocomplete="off" value="${esc(typed)}"><label class="sw">Kann schon lesen<input type="checkbox" id="kid-reads" ${checked ? 'checked' : ''}></label><button class="plain">Kind hinzufügen</button><p id="kid-note" role="status">${esc(note)}</p></form>`;
   }
   // Fächer dieses Kindes zum Ankreuzen. Eins bleibt immer an.
   function subjectBoxes(k) {
@@ -884,6 +894,10 @@ const createKids = app => {
       app.render();
       if (!kid().liest) greet(); // die Begrüßung sagt, welche Sprache das ist
     },
+    open(x) {
+      choose(x);
+      app.go('lernen');
+    },
     play: x => start(x),
     quit() {
       quit();
@@ -958,6 +972,7 @@ const createKids = app => {
     picker,
     home,
     board,
+    hub,
     settings,
     subjects,
     quit,

@@ -58,7 +58,8 @@ test('still auch nach einer eigenen Runde ohne Lesen, aber nicht nach einer Rund
   for (const [state, n] of [
     [played('ich-0'), 0],
     [played('ich-0', 0), 1],
-    [played('m1abc'), 1]
+    [played('m1abc'), 1],
+    [{ ...played('m1abc'), opts: { nurKinder: true } }, 0]
   ]) {
     const { r, sent } = setup('19:00', state);
     await r.tick(at('2026-12-26T18:00:00Z'));
@@ -203,6 +204,7 @@ test('Text: Serie, fällige Wörter und schon geübt', async t => {
   });
   assert.match(alone.title, /Kroatisch/);
   assert.match(alone.body, /Pjega/);
+  assert.match((await m({ opts: { nurKinder: true } })).title, /mit den Kindern/);
   // Nur Wörter der gewählten Sprache zählen
   const srs = { bok: [1, '2026-12-20', 1], 'es:hola': [1, '2026-12-20', 1], 'es:sí': [1, '2026-12-20', 1] };
   const es = await m({ srs, opts: { courses: ['es'] } });

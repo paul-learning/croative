@@ -153,7 +153,7 @@ const Store = (() => {
       save(s);
       push(s);
     },
-    // Für die Kinder: ohne neue Zeit. Sonst gälten beim Abgleich auch die alten eigenen Münzen dieses Geräts als neuer.
+    // Für die Kinder und die Lernzeit: ohne neue Zeit. Sonst gälten beim Abgleich auch die alten eigenen Münzen dieses Geräts als neuer.
     saveKids(s) {
       save(s);
       push(s);
