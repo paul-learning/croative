@@ -167,8 +167,8 @@ test('Kroatisch schreiben: Haken dürfen fehlen, andere Buchstaben nicht', () =>
   assert.equal(hint('škola', 'skala').join(''), 'šk___');
 });
 
-test('Freischaltung: ohne Angabe bleibt offen, was es schon gab', () => {
-  assert.deepEqual(KIDS.playground({ liest: true }), ['en', 'sk']);
+test('Freischaltung: ohne Angabe ist der Spielplatz überall gesperrt', () => {
+  assert.deepEqual(KIDS.playground({ liest: true }), []);
   assert.deepEqual(KIDS.playground({ liest: false }), []);
   assert.deepEqual(KIDS.playground({ liest: true, spiel: { t: 1, w: [] } }), []);
   assert.deepEqual(KIDS.playground({ liest: false, spiel: { t: 1, w: ['hr', 'sk'] } }), ['hr']);

@@ -734,7 +734,7 @@ test('Spielplatz freischalten: neue Kinder haben ihn erst nach dem Häkchen, je 
   await page.selectOption('#who', '+');
   await box('Tin', 'en').uncheck();
   const s = await saved(x => x.kids.every(k => k.name !== 'Tin' || !k.spiel.w.length));
-  // Kinder von vor der Freischaltung behalten, was sie schon hatten, bis jemand es sperrt
+  // Kinder von vor der Freischaltung haben keine Angabe: Auch bei ihnen ist alles gesperrt
   const lea = s.kids.find(k => k.name === 'Lea');
   const old = { ...lea, id: 'alt', name: 'Ida' };
   delete old.spiel;
@@ -742,27 +742,16 @@ test('Spielplatz freischalten: neue Kinder haben ihn erst nach dem Häkchen, je 
   await page.reload();
   await page.locator('#who option', { hasText: 'Ida' }).waitFor({ state: 'attached' });
   await page.selectOption('#who', '+');
-  assert.deepEqual(await page.locator('[data-of=alt][data-kid-spiel]').evaluateAll(b => b.map(x => x.checked)), [
-    false,
-    false,
-    true,
-    true
-  ]);
-  // „Kann schon lesen“ schaltet nichts frei und sperrt nichts
+  const ida = () => page.locator('[data-of=alt][data-kid-spiel]').evaluateAll(b => b.map(x => x.checked));
+  assert.deepEqual(await ida(), [false, false, false, false]);
+  // „Kann schon lesen“ schaltet nichts frei
   const second = page.locator('[data-kid-reads=alt]');
   await second.uncheck();
-  await saved(x => x.kids.find(k => k.id === 'alt').spiel);
+  assert.deepEqual(await ida(), [false, false, false]);
   await second.check();
-  assert.deepEqual(await page.locator('[data-of=alt][data-kid-spiel]').evaluateAll(b => b.map(x => x.checked)), [
-    false,
-    false,
-    true,
-    true
-  ]);
-  await box('Ida', 'en').uncheck();
-  assert.deepEqual(
-    (await saved(x => x.kids.find(k => k.id === 'alt').spiel.w.length === 1)).kids.find(k => k.id === 'alt').spiel.w,
-    ['sk']
-  );
+  assert.deepEqual(await ida(), [false, false, false, false]);
+  await box('Ida', 'sk').check();
+  const now = await saved(x => x.kids.find(k => k.id === 'alt')?.spiel?.w.length === 1);
+  assert.deepEqual(now.kids.find(k => k.id === 'alt').spiel.w, ['sk']);
   assert.deepEqual(errors, []);
 });
