@@ -15,6 +15,8 @@ const kid = (log, x) => ({ id: 'a', name: 'A', liest: true, done: {}, log, ...x 
 
 test('jede Spielart ist einer Fähigkeit zugeordnet oder zählt bewusst nicht', () => {
   const unrated = ['cards', 'memo', 'doors', 'count', 'studio', 'tip', 'wardrobe', 'pump'];
+  // Diese tragen ihre Ergebnisse unter einer anderen Spielart ein (skill oder k der Frage, siehe kids-games.js)
+  unrated.push('search', 'match', 'missing', 'trail');
   const rated = SKILLS.flatMap(([, kinds]) => kinds);
   for (const s of KIDS.sets)
     for (const [k] of s.spiele) assert.ok(rated.includes(k) !== unrated.includes(k), `${s.id} ${k}`);

@@ -88,9 +88,36 @@ for (const [name, reads, ids, lang] of [
   ['Tin', false, ['k1', 'k2', 'k3', 'k4', 'k5']],
   ['Lea', true, ['eg1', 'eg2', 'eg3', 'eg4', 'eg5', 'eg6'], 'Spanisch'],
   ['Tin', false, ['ek1', 'ek2', 'ek3', 'ek4', 'ek5'], 'Spanisch'],
-  ['Lea', true, ['e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7', 'e8', 'e9'], 'Englisch'],
+  [
+    'Lea',
+    true,
+    ['e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7', 'e8', 'e9', 'e10', 'e11', 'e17', 'e12', 'e13', 'e14', 'e15', 'e16'],
+    'Englisch'
+  ],
   ['Tin', false, ['ak1', 'ak2', 'ak3', 'ak4', 'ak5', 'ak6'], 'Englisch'],
-  ['Lea', true, ['sk1', 'sk2', 'sk3', 'sk4', 'sk5', 'sk6', 'sk7', 'sk8'], 'Sachkunde']
+  [
+    'Lea',
+    true,
+    [
+      'sk1',
+      'sk2',
+      'sk3',
+      'sk4',
+      'sk5',
+      'sk6',
+      'sk7',
+      'sk8',
+      'sk9',
+      'sk16',
+      'sk10',
+      'sk11',
+      'sk12',
+      'sk13',
+      'sk14',
+      'sk15'
+    ],
+    'Sachkunde'
+  ]
 ])
   test(`alle Spiele ${reads ? 'mit' : 'ohne'} Lesen ${lang ? `(${lang}) ` : ''}lassen sich zu Ende spielen`, async t => {
     const { page, errors, saved } = await openApp(t, { init: hurry });
@@ -100,7 +127,11 @@ for (const [name, reads, ids, lang] of [
     if (lang) await page.getByRole('button', { name: lang, exact: true }).click();
     assert.deepEqual(await page.locator('[data-kid=play]').evaluateAll(b => b.map(x => x.dataset.x)), ids);
     for (const id of ids) {
-      assert.ok((await play(page, id)).size >= (['e6', 'sk6'].includes(id) ? 2 : 3), id);
+      assert.ok(
+        (await play(page, id)).size >=
+          (KIDS.sets.find(s => s.id === id).extra ? 1 : ['e6', 'sk6'].includes(id) ? 2 : 3),
+        id
+      );
       await page.click('.k-end [data-kid=quit]');
       await page.locator(`[data-x=${id}] .k-paw`).waitFor();
     }
@@ -367,6 +398,105 @@ test('Schreiben: erst Hilfe, dann vormachen, und am Ende kommt das Wort noch ein
     await page.waitForTimeout(15);
   }
   assert.equal(asked.at(-1), german);
+});
+
+test('Spielplatz: mit dem Stift ziehen, tippen geht auch, und er rückt nach oben, wenn alles gespielt ist', async t => {
+  const { page, errors, saved, otherDevice } = await openApp(t, { init: hurry });
+  await addKid(page, 'Lea', true);
+  const s = await saved(x => x.kids.length === 1);
+  const base = KIDS.sets.filter(x => x.lang === 'en' && x.liest && !x.extra).map(x => x.id);
+  await page.selectOption('#who', { label: 'Lea' });
+  await page.getByRole('button', { name: 'Englisch' }).click();
+  const first = () => page.locator('[data-kid=play]').first().getAttribute('data-x');
+  assert.equal(await first(), 'e1');
+  await page.click('[data-kid=play][data-x=e11]');
+  const middle = async l => {
+    const b = await l.boundingBox();
+    return [b.x + b.width / 2, b.y + b.height / 2];
+  };
+  const found = () => page.locator('.k-find .ok').count();
+  // Der erste Buchstabe ist das Feld a. Nach dem Antippen ist es der letzte.
+  const start = page.locator('.k-letters .a');
+  const from = await start.getAttribute('data-x');
+  await start.click();
+  const to = await page.locator('.k-letters .a').getAttribute('data-x');
+  await page.click('.k-letters .on'); // Auswahl wieder aufheben
+  assert.equal(await page.locator('.k-letters .on').count(), 0);
+  await page.mouse.move(...(await middle(page.locator(`[data-x="${from}"]`))));
+  await page.mouse.down();
+  await page.mouse.move(...(await middle(page.locator(`[data-x="${to}"]`))), { steps: 5 });
+  assert.equal(await page.locator('.k-line').count(), 1);
+  await page.mouse.up();
+  assert.equal(await page.locator('.k-line').count(), 0);
+  assert.equal(await found(), 1);
+  await page.click('.k-letters .a');
+  await page.click('.k-letters .a');
+  assert.equal(await found(), 2);
+  await page.click('.k-quit');
+  // Verbinden: erst falsch, dann richtig ziehen
+  await page.click('[data-kid=play][data-x=e17]');
+  const word = (await page.locator('.k-match .a').getAttribute('data-x')).slice(1);
+  const pull = async x => {
+    await page.mouse.move(...(await middle(page.locator(`[data-x="l${word}"]`))));
+    await page.mouse.down();
+    await page.mouse.move(...(await middle(page.locator(x))), { steps: 5 });
+    await page.mouse.up();
+  };
+  await pull(`.k-match [data-x^="r"]:not([data-x="r${word}"])`.replace(/$/, ' >> nth=0'));
+  assert.equal(await page.locator('.k-match .ok').count(), 0);
+  await pull(`[data-x="r${word}"]`);
+  assert.equal(await page.locator('.k-match .ok').count(), 2);
+  await page.click('.k-quit');
+  const after = await saved(x => x.kids[0].log?.length === 2);
+  assert.deepEqual(after.kids[0].log[1].r, [['back', word, 1]]);
+  after.kids[0].done = Object.fromEntries(base.map(id => [id, 1]));
+  after.kids[0].t = Date.now();
+  await otherDevice({ ...s, ...after, updated: Date.now() });
+  await page.reload();
+  await page.locator('.k-area').first().waitFor();
+  await page.waitForFunction(() => document.querySelector('[data-kid=play]')?.dataset.x === 'e10');
+  assert.deepEqual(await page.locator('.k-area').allInnerTexts(), ['Spielplatz', 'Lernspiele']);
+  assert.deepEqual(errors, []);
+});
+
+test('Spielplatz: Doppeltipp beantwortet nichts Neues, Kreuzworträtsel merkt sich Fehler beim Wechseln', async t => {
+  const { page, errors, saved } = await openApp(t);
+  await addKid(page, 'Lea', true);
+  await page.selectOption('#who', { label: 'Lea' });
+  await page.getByRole('button', { name: 'Englisch' }).click();
+  await page.click('[data-kid=play][data-x=e14]');
+  // Zwei Tipps auf dieselbe Kiste, bis zweimal nacheinander verschiedene Kisten dran wären
+  for (let i = 0; i < 4; i++) {
+    await page.evaluate(() => {
+      const box = document.querySelector('.k-boxes .a').dataset.x;
+      for (let n = 0; n < 2; n++) document.querySelector(`.k-boxes [data-x="${box}"]`).click();
+    });
+    await page.waitForTimeout(450);
+  }
+  await page.click('.k-quit');
+  const sorted = (await saved(s => s.kids[0].log?.length === 1)).kids[0].log[0].r;
+  assert.deepEqual(
+    sorted.map(r => r[2]),
+    [0, 0, 0, 0]
+  );
+  await page.click('[data-kid=play][data-x=e12]');
+  const type = async x => {
+    await page.fill('#k-word', x);
+    await page.keyboard.press('Enter');
+  };
+  await type('xx');
+  await type('xx');
+  const word = (await page.locator('.g-cross .k-text').innerText()).trim();
+  await page.click('.k-nums [data-x="1"]');
+  assert.equal(await page.locator('.g-cross .k-text').count(), 0);
+  await page.click('.k-nums [data-x="0"]');
+  assert.equal((await page.locator('.g-cross .k-text').innerText()).trim(), word);
+  await type(word);
+  await page.locator('.k-nums [data-x="0"]:disabled').waitFor();
+  await page.click('.k-quit');
+  const crossed = (await saved(s => s.kids[0].log?.length === 2)).kids[0].log[1].r;
+  assert.deepEqual(crossed, [['cross', 'en:' + word, 2]]);
+  assert.deepEqual(errors, []);
 });
 
 test('Lernübersicht: Runden, Abbruch und Ergebnisse je Kind', async t => {

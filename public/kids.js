@@ -4,7 +4,7 @@
 // app: { esc, ic, dog, say, hush, beep, state, save, render, go, ownName, courses, alone } aus app.js
 const createKids = app => {
   const { esc, ic, dog } = app;
-  const { build, plain, code, english, shuffle, written, hint, wrongArticle } = createKidsGames(KIDS);
+  const { build, plain, chars, code, english, shuffle, written, hint, wrongArticle } = createKidsGames(KIDS);
   const $ = s => document.querySelector(s);
   const LONGEST = 8000; // so lange darf eine Aufnahme samt Laden dauern
   const KEY = 'hr-kind'; // nur für diese Sitzung: Ein neuer Start beginnt immer beim eigenen Konto
@@ -177,17 +177,22 @@ const createKids = app => {
             '$& aria-pressed="true"'
           )
         : '';
-    return `<main class="k-home"><div class="in">${extra}<div class="k-hello"><button data-kid="hello" data-x="" aria-label="Pjega sagt Hallo">${dog('yay')}</button><h1>${{ hr: 'Bok', es: '¡Hola', en: 'Hello', sk: 'Hallo' }[now]}, ${esc(k.name || app.ownName())}!</h1></div>${tabs}<div class="k-isles">${all
-      .map(s =>
-        btn(
-          'play',
-          s.id,
-          `<span class="k-icon">${s.icon.map(e => `<i>${e[0] === '@' ? KidsArt.thing(e.slice(1)) : e}</i>`).join('')}</span>${s.liest ? `<b>${esc(s.title)}</b><small lang="${now === 'sk' ? 'de' : now}">${esc(s.hr)}</small>` : ''}${k.done?.[s.id] ? `<span class="k-paw">${KidsArt.paw}</span>` : ''}`,
-          '',
-          s.liest ? '' : s.title
-        )
-      )
-      .join('')}</div></div></main>`;
+    const isle = s =>
+      btn(
+        'play',
+        s.id,
+        `<span class="k-icon">${s.icon.map(e => `<i>${e[0] === '@' ? KidsArt.thing(e.slice(1)) : e}</i>`).join('')}</span>${s.liest ? `<b>${esc(s.title)}</b><small lang="${now === 'sk' ? 'de' : now}">${esc(s.hr)}</small>` : ''}${k.done?.[s.id] ? `<span class="k-paw">${KidsArt.paw}</span>` : ''}`,
+        '',
+        s.liest ? '' : s.title
+      );
+    const isles = list => `<div class="k-isles">${list.map(isle).join('')}</div>`;
+    // Spielplatz: dieselben Inhalte in anderer Form. Er steht oben, sobald alles andere gespielt ist.
+    const base = all.filter(s => !s.extra),
+      extras = all.filter(s => s.extra);
+    const parts = [isles(base), extras.length ? `<h2 class="k-area">Spielplatz</h2>${isles(extras)}` : ''];
+    if (extras.length && base.every(s => k.done?.[s.id]))
+      parts.reverse().splice(1, 0, '<h2 class="k-area">Lernspiele</h2>');
+    return `<main class="k-home"><div class="in">${extra}<div class="k-hello"><button data-kid="hello" data-x="" aria-label="Pjega sagt Hallo">${dog('yay')}</button><h1>${{ hr: 'Bok', es: '¡Hola', en: 'Hello', sk: 'Hallo' }[now]}, ${esc(k.name || app.ownName())}!</h1></div>${tabs}${parts.join('')}</div></main>`;
   }
 
   // Startseite eines Kontos, in dem nur Kinder lernen: Wer ist dran?
@@ -332,7 +337,7 @@ const createKids = app => {
   // Merkt sich für die Lernübersicht, ob w auf Anhieb richtig war. Das Kind bekommt davon nichts zu sehen.
   function grade(s, w, bad = s.bad || 0) {
     const heard = s.listen || (s.t === 'basket' && !s.read);
-    g.res.push([heard ? 'ear' : s.k, english(w) ? 'en:' + plain(w) : w, bad]);
+    g.res.push([heard ? 'ear' : s.skill || s.k, english(w) ? 'en:' + plain(w) : w, bad]);
     s.bad = 0;
   }
   function miss(x) {
@@ -360,6 +365,34 @@ const createKids = app => {
     const pic = (s.show === 'both' || (s.hit && !s.pic)) && KIDS.words[w][1] ? img(w) : '';
     return pic + (s.show === 'de' ? `<b>${esc(KIDS.words[w][0])}</b>` : hr(w));
   }
+  // Selbst schreiben, für write und cross: erst Buchstaben als Hilfe, dann das ganze Wort zum Abschreiben
+  function spelling(s, word) {
+    const help =
+      s.misses > 1
+        ? `<p class="k-text">${ear('Vorlesen')}${hr(word)}</p><p class="k-de">Schreib es ab.</p>`
+        : s.misses && s.article
+          ? '<p class="k-de">Das Wort stimmt. Heißt es der, die oder das?</p>'
+          : s.misses
+            ? `<p class="k-hint" lang="${code(word)}" aria-label="Hilfe">${s.hint.map(c => `<span>${esc(c)}</span>`).join('')}</p>`
+            : '';
+    return `${help}<form class="k-write"><input id="k-word" lang="${code(word)}" aria-label="${{ en: 'Englisches Wort', es: 'Spanisches Wort' }[code(word)] || 'Wort'}" maxlength="80" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" value="${esc(s.typed || '')}"><button class="cta">Fertig</button></form>`;
+  }
+  function misspelt(s, word, typed) {
+    oops(s);
+    s.hint = hint(word, typed);
+    s.article = wrongArticle(word, typed);
+    // Beim ersten Mal verbessern, danach steht das Wort da und wird frisch abgeschrieben
+    s.typed = s.misses > 1 ? '' : typed;
+    if (s.misses === 2) speak(word);
+  }
+  // Nach einem Bildwechsel kurz nichts annehmen, sonst beantwortet ein Doppeltipp schon die nächste Frage
+  function calm(s) {
+    s.calm = true;
+    later(s, 400, () => (s.calm = false));
+  }
+  const same = (a, b) => a[0] === b[0] && a[1] === b[1];
+  // Klasse a trägt immer die Lösung. Sichtbar wird sie erst mit tipp.
+  const tipp = s => (s.misses > 1 && !s.hit ? 'tipp' : '');
   const GAMES = {
     cards: {
       init: s => ({ seen: [], w: s.w }),
@@ -540,34 +573,17 @@ const createKids = app => {
       own: () => true,
       view: s => {
         const [de, pic] = KIDS.words[s.word];
-        const help =
-          s.misses > 1
-            ? `<p class="k-text">${ear('Vorlesen')}${hr(s.word)}</p><p class="k-de">Schreib es ab.</p>`
-            : s.misses && s.article
-              ? '<p class="k-de">Das Wort stimmt. Heißt es der, die oder das?</p>'
-              : s.misses
-                ? `<p class="k-hint" lang="${code(s.word)}" aria-label="Hilfe">${s.hint.map(c => `<span>${esc(c)}</span>`).join('')}</p>`
-                : '';
         return `<div class="k-pic">${img(s.word)}</div>${pic ? `<p class="k-ask">${esc(de)}</p>` : ''}${
-          s.hit
-            ? `<p class="k-text">${ear('Vorlesen')}${hr(s.word)}</p>${next()}`
-            : `${help}<form class="k-write"><input id="k-word" lang="${code(s.word)}" aria-label="${{ en: 'Englisches Wort', es: 'Spanisches Wort' }[code(s.word)] || 'Wort'}" maxlength="80" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" value="${esc(s.typed || '')}"><button class="cta">Fertig</button></form>`
+          s.hit ? `<p class="k-text">${ear('Vorlesen')}${hr(s.word)}</p>${next()}` : spelling(s, s.word)
         }`;
       },
       ask: s => (s.hit || s.misses > 1 ? s.word : ''),
       type(s, typed) {
         if (s.hit || !typed.trim()) return;
         if (written(s.word, typed)) return hit('fertig', s.word);
-        oops(s);
-        s.hint = hint(s.word, typed);
-        s.article = wrongArticle(s.word, typed);
-        // Beim ersten Mal verbessern, danach steht das Wort da und wird frisch abgeschrieben
-        s.typed = s.misses > 1 ? '' : typed;
-        if (s.misses === 2) {
-          speak(s.word);
-          // Am Ende der Runde kommt es noch einmal
-          if (!s.again) g.steps.push({ t: 'write', word: s.word, k: 'write', again: true });
-        }
+        misspelt(s, s.word, typed);
+        // Am Ende der Runde kommt es noch einmal
+        if (s.misses === 2 && !s.again) g.steps.push({ t: 'write', word: s.word, k: 'write', again: true });
         draw();
         $('#k-word').focus();
       }
@@ -788,8 +804,426 @@ const createKids = app => {
         app.beep(true);
         draw();
       }
+    },
+    // ---------- Spielplatz ----------
+    bingo: {
+      init: () => ({ n: 0, got: [] }),
+      own: () => true,
+      ask: s => (s.hit ? '' : s.order[s.n]),
+      view: s => {
+        const row = bingoRow(s);
+        return `${s.hit ? '<p class="k-bingo">Bingo!</p>' : ear()}<div class="k-grid three bingo ${tipp(s)}">${s.w
+          .map((w, i) =>
+            btn(
+              'tap',
+              w,
+              img(w) + (s.got.includes(w) ? `<span class="k-stamp">${KidsArt.paw}</span>` : ''),
+              `k-card ${w === s.order[s.n] ? 'a' : ''} ${s.got.includes(w) ? 'got' : ''} ${row?.includes(i) ? 'hit' : ''}`,
+              KIDS.words[w][0],
+              !!s.hit || s.got.includes(w)
+            )
+          )
+          .join('')}</div>${next(!!s.hit)}`;
+      },
+      tap(s, w) {
+        if (w !== s.order[s.n]) {
+          oops(s);
+          draw();
+          wobble(w);
+          return speak(s.order[s.n]);
+        }
+        grade(s, w);
+        s.misses = 0;
+        s.got.push(w);
+        if (bingoRow(s)) return hit('bingo', w);
+        s.n++;
+        app.beep(true);
+        draw();
+        later(s, 600, () => speak(GAMES.bingo.ask(s)));
+      }
+    },
+    search: {
+      init: () => ({ got: [], from: null }),
+      own: () => true,
+      view: s => {
+        const open = s.words.filter(x => !s.got.includes(x.w)),
+          found = s.words.filter(x => s.got.includes(x.w)).flatMap(x => x.cells);
+        const goal = searchGoal(s, open);
+        return `<ul class="k-find ${g.set.lang === 'sk' ? 'one' : ''}">${s.words
+          .map(({ w }) => {
+            const [de, pic] = KIDS.words[w],
+              ok = s.got.includes(w);
+            return `<li class="${ok ? 'ok' : ''}">${pic ? img(w) : ''}<span>${ok ? hr(w) : esc(de)}</span></li>`;
+          })
+          .join('')}</ul><div class="k-letters k-drag ${tipp(s)}">${s.grid
+          .map((row, r) =>
+            row
+              .map((c, i) =>
+                btn(
+                  'tap',
+                  r + ',' + i,
+                  c.toUpperCase(),
+                  `${goal && same(goal, [r, i]) ? 'a' : ''} ${found.some(p => same(p, [r, i])) ? 'ok' : ''} ${s.from && same(s.from, [r, i]) ? 'on' : ''}`,
+                  '',
+                  !!s.hit
+                )
+              )
+              .join('')
+          )
+          .join('')}</div>${next(!!s.hit)}`;
+      },
+      tap(s, x) {
+        const p = x.split(',').map(Number);
+        if (!s.from || same(s.from, p)) {
+          s.from = s.from ? null : p;
+          return draw();
+        }
+        const open = s.words.filter(y => !s.got.includes(y.w));
+        const word = open.find(({ cells }) =>
+          [
+            [s.from, p],
+            [p, s.from]
+          ].some(([a, b]) => same(cells[0], a) && same(cells.at(-1), b))
+        );
+        s.from = null;
+        if (!word) {
+          oops(s);
+          draw();
+          return wobble(x);
+        }
+        // Danebentippen ist kein Fehler im Wort. Erst mit gezeigter Lösung zählt es als „noch üben“.
+        grade(s, word.w, s.misses > 1 && word === open[0] ? 1 : 0);
+        s.misses = 0;
+        s.got.push(word.w);
+        if (s.got.length === s.words.length) return hit('fertig', word.w);
+        app.beep(true);
+        draw();
+        speak(word.w);
+      }
+    },
+    match: {
+      init: () => ({ got: [], from: null, fail: {} }),
+      own: () => true,
+      view: s => {
+        const goal = s.from
+          ? (s.from[0] === 'l' ? 'r' : 'l') + s.from.slice(1)
+          : 'l' + s.left.find(w => !s.got.includes(w));
+        const side = (x, list) =>
+          list
+            .map((w, i) =>
+              btn(
+                'tap',
+                x + w,
+                x === 'l' ? hr(w) : esc(KIDS.words[w][0]),
+                `${x + w === goal ? 'a' : ''} ${x + w === s.from ? 'on' : ''} ${s.got.includes(w) ? 'ok' : ''}`,
+                '',
+                s.got.includes(w)
+              ).replace('<button', `<button style="grid-area:${i + 1}/${x === 'l' ? 1 : 3}"`)
+            )
+            .join('');
+        const n = s.left.length;
+        return `<div class="k-match k-drag ${tipp(s)}">${side('l', s.left)}<svg viewBox="0 0 100 ${n * 100}" preserveAspectRatio="none" aria-hidden="true" style="grid-area:1/2/${n + 1}">${s.got
+          .map(
+            w =>
+              `<path d="M0 ${s.left.indexOf(w) * 100 + 50}L100 ${s.right.indexOf(w) * 100 + 50}" vector-effect="non-scaling-stroke"/>`
+          )
+          .join('')}</svg>${side('r', s.right)}</div>${next(!!s.hit)}`;
+      },
+      tap(s, x) {
+        if (s.from === x) {
+          s.from = null;
+          return draw();
+        }
+        // Zweimal dieselbe Seite: umentschieden
+        if (!s.from || s.from[0] === x[0]) {
+          s.from = x;
+          draw();
+          if (x[0] === 'l') speak(x.slice(1));
+          return;
+        }
+        const [w, w2] = [s.from, x].sort().map(y => y.slice(1)); // l vor r
+        s.from = null;
+        if (w !== w2) {
+          oops(s);
+          s.fail[w] = (s.fail[w] || 0) + 1;
+          draw();
+          return wobble(x);
+        }
+        grade(s, w, s.fail[w] || 0);
+        s.misses = 0;
+        s.got.push(w);
+        if (s.got.length === s.left.length) return hit('fertig', w);
+        app.beep(true);
+        draw();
+        speak(w);
+      }
+    },
+    cross: {
+      init: () => ({ n: 0, got: [], kept: [] }),
+      own: () => true,
+      ask: s => (s.misses > 1 ? s.words[s.n].w : ''),
+      view: s => {
+        const { w, cells } = s.words[s.n],
+          [de, pic] = KIDS.words[w];
+        const at = new Map();
+        s.words.forEach((x, i) =>
+          x.cells.forEach((p, j) => {
+            const c = at.get(p.join()) || { nr: [] };
+            if (!j) c.nr.push(i + 1);
+            if (s.got.includes(i)) c.text = chars(x.w)[j].toUpperCase();
+            at.set(p.join(), c);
+          })
+        );
+        const cell = (r, c) => {
+          const x = at.get([r, c].join());
+          if (!x) return '<i></i>';
+          return `<span class="${!s.hit && cells.some(p => same(p, [r, c])) ? 'now' : ''}">${x.nr.length ? `<small>${x.nr.join('/')}</small>` : ''}${esc(x.text || '')}</span>`;
+        };
+        return `${
+          s.hit
+            ? ''
+            : `<div class="k-chips k-nums">${s.words.map((_, i) => btn('tap', i, i + 1, i === s.n ? 'on' : '', `Wort ${i + 1}`, s.got.includes(i))).join('')}</div><div class="k-clue">${pic ? img(w) : ''}<p class="k-ask">${esc(de)}</p></div>${spelling(s, w)}`
+        }<div class="k-cross" style="--n:${s.cols}">${Array.from({ length: s.rows * s.cols }, (_, i) => cell((i / s.cols) | 0, i % s.cols)).join('')}</div>${next(!!s.hit)}`;
+      },
+      go(s, n) {
+        // Jedes Wort behält seine Fehler und seine Hilfe, auch wenn zwischendurch ein anderes dran ist
+        const { misses, bad, typed, hint, article } = s;
+        s.kept[s.n] = { misses, bad, typed, hint, article };
+        Object.assign(s, { n, misses: 0, bad: 0, typed: '' }, s.kept[n]);
+        draw();
+        $('#k-word')?.focus({ preventScroll: true });
+      },
+      tap(s, x) {
+        if (+x !== s.n) GAMES.cross.go(s, +x);
+      },
+      type(s, typed) {
+        if (s.hit || !typed.trim()) return;
+        const { w } = s.words[s.n];
+        if (!written(w, typed)) {
+          misspelt(s, w, typed);
+          draw();
+          return $('#k-word').focus();
+        }
+        grade(s, w);
+        s.got.push(s.n);
+        if (s.got.length === s.words.length) return hit('fertig', w);
+        app.beep(true);
+        GAMES.cross.go(
+          s,
+          s.words.findIndex((_, i) => !s.got.includes(i))
+        );
+        speak(w);
+      }
+    },
+    secret: {
+      init: () => ({ tried: [], sleep: SLEEP, wrong: 0 }),
+      own: () => true,
+      ask: s => (s.hit ? s.word : ''),
+      view: s => {
+        const [de, pic] = KIDS.words[s.word],
+          cs = chars(s.word);
+        return `<div class="k-dragon" role="status" aria-label="${s.woke ? 'Der Drache ist aufgewacht und verrät einen Buchstaben' : `Der Drache schläft, noch ${s.sleep} Fehler`}"><i>🐲</i>${s.woke && !s.hit ? '<b>Uaah! Na gut, ich verrate dir einen Buchstaben.</b>' : `<span>${'<i>💤</i>'.repeat(s.sleep)}</span>`}</div>${pic ? `<div class="k-pic">${img(s.word)}</div>` : ''}<p class="k-ask">${esc(de)}</p><div class="k-slots ${s.hit ? 'ok' : ''}" lang="${code(s.word)}">${cs.map(c => `<span>${s.tried.includes(c) ? esc(c.toUpperCase()) : ''}</span>`).join('')}</div>${
+          s.hit
+            ? `<p class="k-text">${ear('Vorlesen')}${hr(s.word)}</p>${next()}`
+            : `<div class="k-abc">${s.abc.map(c => btn('tap', c, c.toUpperCase(), cs.includes(c) ? 'a' : s.tried.includes(c) ? 'out' : '', '', s.tried.includes(c))).join('')}</div>`
+        }`;
+      },
+      tap(s, c) {
+        const cs = chars(s.word);
+        s.woke = false;
+        s.tried.push(c);
+        if (!cs.includes(c)) {
+          s.wrong++;
+          // Geht dem Drachen der Schlaf aus, hilft er und schläft wieder ein. Verlieren kann man nicht.
+          if (!--s.sleep) {
+            s.woke = true;
+            s.sleep = SLEEP;
+            s.tried.push(cs.find(x => !s.tried.includes(x)));
+          }
+        } else app.beep(true);
+        if (cs.some(x => !s.tried.includes(x))) return draw();
+        grade(s, s.word, Math.max(0, s.wrong - 1)); // einmal danebenraten darf man
+        hit('fertig', s.word);
+      }
+    },
+    sort: {
+      init: () => ({ n: 0 }),
+      own: () => true,
+      ask: s => (g.set.lang === 'sk' || s.hit ? '' : s.items[s.n][0]),
+      view: s => {
+        const [x, box] = s.items[s.n] || [],
+          known = KIDS.words[x];
+        const pic = p => (p[0] === '@' ? KidsArt.thing(p.slice(1)) : `<i>${p}</i>`);
+        return `${s.q ? `<p class="k-text"><b>${esc(s.q)}</b></p>` : ''}<div class="k-item">${
+          s.hit
+            ? '<b>Alles aufgeräumt!</b>'
+            : `${known ? ear('Vorlesen') + hr(x) : `<b>${esc(x)}</b>`}${known && s.misses ? `<small>${esc(known[0])}</small>` : ''}`
+        }</div><div class="k-boxes ${tipp(s)}">${s.boxes
+          .map(([name, p], i) => {
+            const inside = s.items.slice(0, s.n).filter(y => y[1] === i);
+            return btn(
+              'tap',
+              i,
+              `${pic(p)}<b>${esc(name)}</b><small>${inside.map(y => esc(plain(y[0]))).join(', ')}</small>`,
+              i === box ? 'a' : '',
+              '',
+              !!s.hit
+            );
+          })
+          .join('')}</div>${next(!!s.hit)}`;
+      },
+      tap(s, i) {
+        const [x, box] = s.items[s.n];
+        if (+i !== box) {
+          oops(s);
+          draw();
+          return wobble(i);
+        }
+        grade(s, x);
+        s.misses = 0;
+        s.n++;
+        if (s.n === s.items.length) return hit('fertig');
+        calm(s);
+        app.beep(true);
+        draw();
+        speak(GAMES.sort.ask(s));
+      }
+    },
+    missing: {
+      item: s => s.a,
+      own: s => !s.seen,
+      view: s => {
+        if (!s.seen)
+          return `<p class="k-ask">Merk dir alle Bilder!</p><div class="k-grid three">${s.w.map(w => `<div class="k-card">${img(w)}</div>`).join('')}</div><button class="cta k-next" data-kid="tap" data-x="los">Gemerkt!</button>`;
+        return `<div class="k-grid three">${s.left.map(w => `<div class="k-card">${img(w)}</div>`).join('')}<div class="k-card ${s.hit ? 'hit' : 'hole'}">${s.hit ? img(s.a) : '<b>?</b>'}</div></div><div class="k-grid texts k-under ${tipp(s)}">${s.opts.map(w => opt(s, w, hr(w)).replace('k-card', w === s.a ? 'k-card a' : 'k-card')).join('')}</div>`;
+      },
+      tap(s, w) {
+        if (!s.seen) {
+          s.seen = true;
+          calm(s);
+          return draw();
+        }
+        if (w === s.a) hit(w, w);
+        else miss(w);
+      }
+    },
+    trail: {
+      init: () => ({ at: 0, n: -1, stars: [], roll: true }),
+      own: () => true,
+      ask: s => (s.roll ? '' : s.asks[s.n].say),
+      view: s => {
+        const q = s.asks[s.n];
+        const path = Array.from({ length: s.fields }, (_, i) => {
+          const x = i === s.at ? dog() : i === s.fields - 1 ? '💎' : s.stars.includes(i) ? '⭐' : i || '';
+          // Jede zweite Reihe läuft zurück, wie ein Weg
+          const row = (i / 7) | 0,
+            col = row % 2 ? 7 - (i % 7) : (i % 7) + 1;
+          return `<span class="${i === s.at ? 'on' : ''}" style="grid-area:${row + 1}/${col}">${x}</span>`;
+        }).join('');
+        const dice = `<button class="k-dice a" data-kid="tap" data-x="wurf" aria-label="Würfeln"><i>🎲</i>Würfeln</button>`;
+        const answers = q
+          ? `<p class="k-de">${esc(KIDS.help[q.k][1])}</p>${q.pic ? `<div class="k-pic">${img(q.pic)}</div>` : ''}${q.q || q.say ? `<p class="k-text">${q.say ? ear('Vorlesen') : ''}<b>${esc(q.q)}</b></p>` : ''}<div class="k-grid lang ${s.roll ? '' : tipp(s)}">${q.opts
+              .map(x =>
+                btn(
+                  'tap',
+                  x,
+                  `<b>${esc(x)}</b>`,
+                  `k-card ${!s.roll && x === q.a ? 'a' : ''} ${s.out?.includes(x) ? 'out' : ''} ${s.roll && x === q.a ? 'hit' : ''}`,
+                  '',
+                  s.roll
+                )
+              )
+              .join('')}</div>${s.roll && q.why ? `<p class="k-why">${esc(q.why)}</p>` : ''}`
+          : '';
+        return `<div class="k-trail">${path}</div>${s.die ? `<p class="k-ask" role="status">${s.hit ? 'Schatz gefunden! 💎' : `Du hast eine ${s.die} gewürfelt.`}</p>` : ''}${s.hit ? next() : `${answers}${s.roll ? dice : ''}`}`;
+      },
+      tap(s, x) {
+        if (s.roll) {
+          s.die = 1 + ((Math.random() * 3) | 0);
+          s.at = Math.min(s.at + s.die, s.fields - 1);
+          if (s.at === s.fields - 1) return hit('schatz');
+          calm(s);
+          Object.assign(s, { n: s.n + 1, roll: false, out: [], misses: 0 });
+          app.beep(true);
+          draw();
+          return speak(GAMES.trail.ask(s));
+        }
+        const q = s.asks[s.n];
+        if (x !== q.a) return miss(x);
+        if (!s.bad) s.stars.push(s.at);
+        g.res.push([q.k, q.item, s.bad || 0]);
+        s.bad = 0;
+        s.roll = true;
+        calm(s);
+        app.beep(true);
+        draw();
+        speak(q.after);
+      }
+    },
+    detective: {
+      init: () => ({ got: [], now: null }),
+      own: () => true,
+      ask: s => (s.hit ? 'de:' + s.parts.map((p, i) => (i % 2 ? p[0] : p)).join('') : ''),
+      view: s => {
+        const left = s.tiles.length - s.got.length;
+        const word = (t, i, c = '') => btn('tap', i, esc(t), c, '', !!s.hit || s.now !== null);
+        const text = s.parts
+          .map((p, i) => {
+            if (i % 2) return s.got.includes(i) ? `<u>${esc(p[0])}</u>` : word(p[1], i, s.now === i ? 'on' : 'a');
+            // Jedes Wort lässt sich antippen, Satzzeichen nicht
+            return p
+              .split(/([\p{L}\d]+)/u)
+              .map((t, j) => (j % 2 ? word(t, `${i}.${j}`) : esc(t)))
+              .join('');
+          })
+          .join('');
+        return `<p class="k-ask" role="status">${s.hit ? 'Fall gelöst!' : s.now !== null ? 'Welches Wort ist richtig?' : left === 1 ? 'Noch 1 falsches Wort' : `Noch ${left} falsche Wörter`}</p><p class="k-gaps k-case ${s.now === null ? tipp(s) : ''}">${text}</p>${
+          s.hit
+            ? `${ear('Vorlesen')}${next()}`
+            : s.now !== null
+              ? `<div class="k-tiles ${tipp(s)}">${s.tiles
+                  .filter(x => !s.got.some(i => s.parts[i][0] === x))
+                  .map(x => btn('tap', x, esc(x), x === s.parts[s.now][0] ? 'a' : ''))
+                  .join('')}</div>`
+              : ''
+        }`;
+      },
+      tap(s, x) {
+        const right = s.now === null ? Array.isArray(s.parts[x]) : x === s.parts[s.now][0];
+        if (!right) {
+          oops(s);
+          draw();
+          return wobble(x);
+        }
+        s.misses = 0;
+        if (s.now === null) {
+          s.now = +x;
+          calm(s);
+          return draw();
+        }
+        grade(s, x);
+        s.got.push(s.now);
+        s.now = null;
+        if (s.got.length === s.tiles.length) return hit('fertig', GAMES.detective.ask({ ...s, hit: true }));
+        app.beep(true);
+        draw();
+      }
     }
   };
+  const SLEEP = 4; // so viele falsche Buchstaben, bis der Drache aufwacht
+  // Reihe aus drei gestempelten Feldern: waagerecht, senkrecht oder schräg
+  const ROWS = ['012', '345', '678', '036', '147', '258', '048', '246'].map(x => [...x].map(Number));
+  const bingoRow = s => ROWS.find(row => row.every(i => s.got.includes(s.w[i])));
+  // Suchsel: welches Feld als Nächstes richtig ist, für den Tipp
+  function searchGoal(s, open) {
+    if (!open.length) return null;
+    if (!s.from) return open[0].cells[0];
+    for (const { cells } of open) {
+      if (same(cells[0], s.from)) return cells.at(-1);
+      if (same(cells.at(-1), s.from)) return cells[0];
+    }
+    return s.from; // kein Anfang: noch einmal tippen hebt die Auswahl auf
+  }
   const coloured = (c, w) => KidsArt.wear(plain(w), KIDS.words[c][1]);
   const monster = m =>
     KidsArt.monster(Object.fromEntries(Object.entries(m).map(([k, i]) => [k, KIDS.monster[k][i][2]])));
@@ -814,12 +1248,17 @@ const createKids = app => {
     g.over = end;
     return true;
   }
+  // Wörter und Fragen, bei denen zuletzt ein Fehler dabei war
+  function weak(k) {
+    const last = new Map((k?.log || []).flatMap(x => x.r).map(([, w, bad]) => [w, bad]));
+    return [...last].filter(([w, bad]) => w && bad).map(([w]) => w);
+  }
   const keep = () => record(false) && app.save();
   function start(id) {
     const set = id === 'own' ? ownSet(kid()) : KIDS.sets.find(s => s.id === id);
     if (!set) return;
     const now = Date.now();
-    g = { set, steps: build(set), i: -1, s: null, t: now, last: now, ms: 0, res: [] };
+    g = { set, steps: build(set, weak(kid())), i: -1, s: null, t: now, last: now, ms: 0, res: [] };
     forward();
   }
   function forward() {
@@ -908,7 +1347,7 @@ const createKids = app => {
     again: () => speak(...[GAMES[g.s.t].ask?.(g.s)].flat()),
     say: x => speak(x),
     tap(x) {
-      if (!g.s.hit) GAMES[g.s.t].tap?.(g.s, x);
+      if (!g.s.hit && !g.s.calm) GAMES[g.s.t].tap?.(g.s, x);
     },
     remove(x) {
       if (armed !== x) armed = x;
@@ -919,6 +1358,40 @@ const createKids = app => {
       app.render();
     }
   };
+  // Mit Stift, Finger oder Maus von einem Feld zum anderen ziehen gilt wie beide antippen.
+  let drag = null; // { b: Feld, an dem der Strich beginnt, id: Stift oder Finger, x, y: Anfang, line: der Strich }
+  const endDrag = () => {
+    drag?.line?.remove();
+    drag = null;
+  };
+  const fieldAt = e => document.elementFromPoint(e.clientX, e.clientY)?.closest('.k-drag [data-kid=tap]:enabled');
+  document.addEventListener('pointerdown', e => {
+    if (drag || !e.isPrimary || !g || g.s.hit) return;
+    const b = e.target.closest('.k-drag [data-kid=tap]:enabled');
+    if (b) drag = { b, id: e.pointerId, x: e.clientX, y: e.clientY };
+  });
+  document.addEventListener('pointermove', e => {
+    if (e.pointerId !== drag?.id) return;
+    if (!drag.line) {
+      // Noch im selben Feld oder nur ein wenig verrutscht: Das ist kein Strich
+      if (fieldAt(e) === drag.b || Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 16) return;
+      drag.line = stage.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
+      drag.line.setAttribute('class', 'k-line');
+    }
+    const r = drag.b.getBoundingClientRect();
+    drag.line.innerHTML = `<path d="M${r.x + r.width / 2} ${r.y + r.height / 2}L${e.clientX} ${e.clientY}"/>`;
+  });
+  document.addEventListener('pointerup', e => {
+    if (e.pointerId !== drag?.id) return;
+    const from = drag.b,
+      to = drag.line && fieldAt(e);
+    endDrag();
+    if (!to || to === from || !from.isConnected || !g || g.s.hit) return;
+    g.s.from = null; // was vorher angetippt war, gilt nicht mehr
+    DO.tap(from.dataset.x);
+    DO.tap(to.dataset.x);
+  });
+  document.addEventListener('pointercancel', endDrag);
   for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, tick);
   // Handy weggelegt oder App geschlossen: Die Runde bis hierher sichern. Kommt das Kind zurück, geht sie weiter.
   document.addEventListener('visibilitychange', () => {
@@ -945,7 +1418,7 @@ const createKids = app => {
   document.addEventListener('submit', e => {
     if (e.target.matches('.k-write')) {
       e.preventDefault();
-      return GAMES.write.type(g.s, $('#k-word').value);
+      return GAMES[g.s.t].type(g.s, $('#k-word').value);
     }
     if (e.target.matches('.k-own')) {
       e.preventDefault();

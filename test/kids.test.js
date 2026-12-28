@@ -7,7 +7,7 @@ const { KIDS, KidsArt, createKidsGames } = kurs(
   ['kids-course.js', 'kids-english.js', 'kids-science.js', 'kids-spanish.js', 'kids-games.js', 'kids-art.js'],
   ['KIDS', 'KidsArt', 'createKidsGames']
 );
-const { build, spoken, letters, written, hint, wrongArticle } = createKidsGames(KIDS);
+const { build, spoken, letters, chars, written, hint, wrongArticle } = createKidsGames(KIDS);
 
 test('jedes Fach hat seine Sets mit und ohne Lesen, jede Anleitung ist da', () => {
   const count = (liest, lang) => KIDS.sets.filter(s => s.liest === liest && s.lang === lang).length;
@@ -21,7 +21,7 @@ test('jedes Fach hat seine Sets mit und ohne Lesen, jede Anleitung ist da', () =
       count(false, 'en'),
       count(true, 'sk')
     ],
-    [5, 5, 6, 5, 9, 6, 8]
+    [5, 5, 6, 5, 17, 6, 16]
   );
   for (const s of KIDS.sets) for (const [k] of s.spiele) assert.ok(KIDS.help[k][s.liest ? 1 : 0], `${s.id} ${k}`);
 });
@@ -64,6 +64,85 @@ test('jede Aufgabe hat genau eine Lösung', () => {
         for (const w of [...(s.w || []), ...(s.opts || []), s.pic && s.t === 'build' ? s.pic : null])
           if (typeof w === 'string' && s.t !== 'quiz') assert.ok(KIDS.words[w], info);
       }
+});
+
+test('Spielplatz: Rätsel gehen auf, Bingo und Schatzsuche haben genug Aufgaben', () => {
+  for (let round = 0; round < 150; round++)
+    for (const set of KIDS.sets.filter(s => s.extra))
+      for (const s of build(set)) {
+        const info = `${set.id}: ${JSON.stringify(s)}`;
+        if (s.t === 'search') {
+          assert.equal(s.words.length, set.lang === 'sk' ? 4 : 5, info);
+          const lines = [...s.grid.map(r => r.join('')), ...s.grid.map((_, c) => s.grid.map(r => r[c]).join(''))];
+          for (const { w, cells } of s.words) {
+            const word = chars(w).join('');
+            assert.equal(cells.map(([r, c]) => s.grid[r][c]).join(''), word, info);
+            assert.equal(
+              lines.reduce((n, l) => n + l.split(word).length - 1, 0),
+              1,
+              info
+            );
+          }
+        }
+        if (s.t === 'cross') {
+          assert.equal(s.words.length, 5, info);
+          assert.ok(s.rows <= 9 && s.cols <= 9, info);
+          const at = new Map();
+          for (const { w, cells } of s.words)
+            chars(w).forEach((c, i) => {
+              const [r, k] = cells[i];
+              assert.ok(r >= 0 && k >= 0 && r < s.rows && k < s.cols, info);
+              assert.equal(at.get(cells[i].join()) ?? c, c, info);
+              at.set(cells[i].join(), c);
+            });
+          // Alles, was nebeneinander steht, ist ein Wort aus dem Rätsel
+          const rows = Array.from({ length: s.rows }, (_, r) =>
+            Array.from({ length: s.cols }, (_, c) => at.get([r, c].join()) || ' ')
+          );
+          const lines = [...rows.map(r => r.join('')), ...rows[0].map((_, c) => rows.map(r => r[c]).join(''))];
+          const runs = lines.flatMap(l => l.split(' ')).filter(x => x.length > 1);
+          assert.deepEqual(runs.sort(), s.words.map(x => chars(x.w).join('')).sort(), info);
+        }
+        if (s.t === 'match') assert.deepEqual([...s.left].sort(), [...s.right].sort(), info);
+        if (s.t === 'match') assert.equal(new Set(s.left.map(w => KIDS.words[w][0])).size, 5, info);
+        if (s.t === 'bingo') assert.ok(new Set(s.w).size === 9 && s.order.length === 9, info);
+        if (s.t === 'secret')
+          assert.ok(
+            chars(s.word).every(c => s.abc.includes(c)),
+            info
+          );
+        if (s.t === 'sort') assert.ok(s.items.length > 5 && s.items.every(([x, i]) => x && s.boxes[i]), info);
+        if (s.t === 'sort') {
+          assert.ok(!s.items.some(([x]) => ['en:orange', 'en:fish'].includes(x)), info);
+          assert.ok(!['Clothes', 'My things'].every(x => s.boxes.some(b => b[0] === x)), info);
+        }
+        if (s.t === 'missing') assert.ok(s.left.length === 5 && !s.left.includes(s.a) && s.opts.includes(s.a), info);
+        if (s.t === 'detective') {
+          assert.equal(new Set(s.tiles).size, s.tiles.length, info);
+          for (const p of s.parts.filter((_, i) => i % 2)) assert.ok(p.length === 2 && p[0] !== p[1], info);
+        }
+        if (s.t === 'trail') {
+          assert.equal(s.asks.length, s.fields - 2, info);
+          for (const q of s.asks) {
+            assert.equal(new Set(q.opts).size, q.opts.length, info);
+            assert.equal(q.opts.filter(x => x === q.a).length, 1, info);
+            assert.ok(KIDS.help[q.k][1], info);
+          }
+        }
+      }
+});
+
+test('Spielplatz nimmt Wörter, die zuletzt nicht geklappt haben, bevorzugt', () => {
+  const weak = ['en:trousers', 'en:jacket', 'en:yellow'];
+  const set = KIDS.sets.find(s => s.id === 'e13');
+  for (let i = 0; i < 50; i++) {
+    const words = build(set, weak).map(s => s.word);
+    assert.ok(
+      weak.every(w => words.includes(w)),
+      words.join()
+    );
+    assert.equal(new Set(words).size, 5);
+  }
 });
 
 test('lj, nj und dž sind ein Buchstabe', () => {
