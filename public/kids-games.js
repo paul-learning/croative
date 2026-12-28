@@ -22,7 +22,7 @@
 //   search Suchsel                          grid: Zeilen aus Buchstaben, words: { w, cells: [Zeile, Spalte] }
 //   match  mit Linien verbinden             left, right: dieselben Wörter, verschieden gemischt
 //   cross  Kreuzworträtsel                  words: { w, cells }, rows, cols
-//   secret Geheimwort Buchstabe für Buchstabe  word, abc: Tasten
+//   secret Geheimwort Buchstabe für Buchstabe  word, keys: Taste je Buchstabe, abc: alle Tasten
 //   sort   in Kisten sortieren              q, boxes: [Name, Bild], items: [Text, Kiste]
 //   missing  Was fehlt?                     w: Bilder, left: ohne das gesuchte, a, opts
 //   trail  Schatzsuche mit Würfel           fields, asks: { k, q, pic, say, opts, a, item, why, after }
@@ -71,7 +71,8 @@ const createKidsGames = KIDS => {
   const canSpell = w =>
     code(w) === 'hr' ? letters(w).length > 3 : /^[a-zäöüßáéíóúñ]{3,12}$/i.test(letters(w).join(''));
   // Woher die falschen Antworten kommen: beim Mischen aus demselben Thema, sonst wäre es zu leicht
-  const pool = (s, w) => (s.mix ? KIDS.sets.find(x => x !== s && x.lang === s.lang && x.w.includes(w)).w : s.w);
+  const pool = (s, w) =>
+    s.mix ? KIDS.sets.find(x => !x.mix && x.liest === s.liest && x.lang === s.lang && x.w.includes(w)).w : s.w;
 
   const oneMonster = () =>
     Object.fromEntries(Object.entries(KIDS.monster).map(([k, list]) => [k, (Math.random() * list.length) | 0]));
@@ -184,6 +185,17 @@ const createKidsGames = KIDS => {
       if (!best || x.words.length > best.words.length) best = x;
     }
     return best;
+  }
+
+  // Ohne Lesen sind Zahlen so viele Äpfel. Dann darf nicht auch noch der Apfel selbst dabei sein, sonst passen zwei Bilder.
+  // list: Wörter, die auf jeden Fall vorkommen. Liefert die übrigen, die dazu passen.
+  function noTwins(s, list = []) {
+    if (s.liest) return s.w;
+    const pic = w => KIDS.words[w][1],
+      number = w => typeof pic(w) === 'number',
+      apple = w => pic(w) === '🍎';
+    const drop = list.some(number) ? apple : list.some(apple) || Math.random() < 0.5 ? number : apple;
+    return s.w.filter(w => !drop(w));
   }
 
   // Jede Funktion liefert n Aufgaben. n fehlt, wenn es immer genau eine ist.
@@ -353,7 +365,7 @@ const createKidsGames = KIDS => {
         // Kleine Themen mit anderen Wörtern auf neun Felder auffüllen
         const own = favour(list, 9, weak);
         const more = pick(
-          s.w.filter(w => !list.includes(w)),
+          noTwins(s, list).filter(w => !list.includes(w)),
           9 - own.length
         );
         const w = shuffle([...own, ...more]);
@@ -372,8 +384,8 @@ const createKidsGames = KIDS => {
       }),
     match: (s, n, weak) =>
       Array.from({ length: n }, () => {
-        const left = favour(s.w, 5, weak);
-        return { t: 'match', skill: s.lang === 'sk' ? 'job' : 'back', left, right: shuffle(left) };
+        const left = favour(noTwins(s), s.liest ? 5 : 4, weak);
+        return { t: 'match', skill: !s.liest ? 'ear' : s.lang === 'sk' ? 'job' : 'back', left, right: shuffle(left) };
       }),
     cross: (s, n, weak) =>
       Array.from({ length: n }, () => ({
@@ -396,7 +408,12 @@ const createKidsGames = KIDS => {
       ).map(word => ({
         t: 'secret',
         word,
-        abc: [...('abcdefghijklmnopqrstuvwxyz' + (german(word) ? 'äöü' : ''))]
+        // Im Spanischen reicht der Buchstabe ohne Akzent, im Kroatischen gehören č, lj und nj zum Alphabet
+        keys: spanish(word) ? chars(word).map(noAccents) : chars(word),
+        abc:
+          code(word) === 'hr'
+            ? 'a b c č ć d dž đ e f g h i j k l lj m n nj o p r s š t u v z ž'.split(' ')
+            : [...('abcdefghijklmnopqrstuvwxyz' + (german(word) ? 'äöü' : ''))]
       })),
     sort: (s, n, weak) =>
       s.sort
@@ -407,22 +424,31 @@ const createKidsGames = KIDS => {
             boxes: boxes.map(b => b.slice(0, 2)),
             items: shuffle(boxes.flatMap(([, , list], i) => list.map(x => [x, i])))
           }))
-        : Array.from({ length: n }, () => {
+        : Array.from({ length: n }, (_, round) => {
+            const many = s.liest || round ? 3 : 2; // ohne Lesen beginnt es mit zwei Kisten
             // Zwei Kisten, in die dasselbe passen könnte, stehen nie zusammen da
             let boxes;
-            do boxes = pick(s.topics, 3);
-            while (s.clash.every(name => boxes.some(b => b[0] === name)));
+            do boxes = pick(s.topics, many);
+            while (s.clash.some(pair => pair.every(name => boxes.some(b => b[0] === name))));
             const fits = list => list.filter(w => !s.unsure.includes(w));
             return {
               t: 'sort',
+              ...(s.liest ? {} : { skill: 'ear' }),
               boxes: boxes.map(b => b.slice(0, 2)),
-              items: shuffle(boxes.flatMap(([, , list], i) => favour(fits(list), 3, weak).map(w => [w, i])))
+              items: shuffle(
+                boxes.flatMap(([, , list], i) =>
+                  favour(fits(list), s.liest || many === 2 ? 3 : 2, weak).map(w => [w, i])
+                )
+              )
             };
           }),
     missing: (s, n, weak) =>
       Array.from({ length: n }, () => {
-        const [, , list] = pick(s.topics, 1)[0];
-        const w = favour(list, 6, weak),
+        const [, , list] = pick(
+          s.topics.filter(t => t[2].length > 5),
+          1
+        )[0];
+        const w = favour(list, s.liest ? 6 : 4, weak),
           a = w.find(x => weak.includes(x)) || w[0];
         // Zur Wahl stehen auch Wörter, deren Bild noch da ist. Man muss sie also lesen.
         return {
@@ -431,7 +457,16 @@ const createKidsGames = KIDS => {
           w: shuffle(w),
           left: shuffle(w.filter(x => x !== a)),
           a,
-          opts: shuffle([a, ...others(w, a, 3)])
+          // Ohne Lesen sind es Bilder. Da verriete ein schon sichtbares, dass es falsch ist.
+          opts: shuffle([
+            a,
+            ...(s.liest
+              ? others(w, a, 3)
+              : pick(
+                  list.filter(x => !w.includes(x)),
+                  2
+                ))
+          ])
         };
       }),
     trail: (s, _, weak) => {
@@ -447,14 +482,16 @@ const createKidsGames = KIDS => {
             return { k, q, say: 'de:' + q, opts, a, item: q, why };
           })
         : favour(s.w, fields - 2, weak).map((w, i) => {
-            const k = ['trans', 'back', 'ear'][i % 3],
+            const k = s.liest ? ['trans', 'back', 'ear'][i % 3] : 'ear',
               words = shuffle([w, ...others(pool(s, w), w, 2)]);
-            const show = k === 'trans' ? plain : x => KIDS.words[x][0];
+            // Ohne Lesen sind die Antworten Bilder, dann bleiben es die Wörter selbst
+            const show = !s.liest ? x => x : k === 'trans' ? plain : x => KIDS.words[x][0];
             return {
               k,
               q: { trans: KIDS.words[w][0], back: plain(w), ear: '' }[k],
               pic: k === 'trans' ? w : null,
               say: k === 'trans' ? '' : w,
+              pics: !s.liest,
               opts: words.map(show),
               a: show(w),
               item: w,
@@ -462,6 +499,18 @@ const createKidsGames = KIDS => {
             };
           });
       return [{ t: 'trail', fields, asks }];
+    },
+    // Schatten gibt es nur, wo die Form etwas verrät, also nicht bei Farben, Zahlen und Personen
+    shadow: (s, n, weak) => {
+      const w = s.topics.filter(t => s.shapes.includes(t[0])).flatMap(t => t[2]);
+      return favour(w, n, weak).map(a => ({
+        t: 'pick',
+        show: 'pic',
+        shadow: true,
+        say: a,
+        opts: shuffle([a, ...others(w, a, 2)]),
+        a
+      }));
     },
     detective: (s, n) =>
       pick(s.fehler, n).map(text => {
@@ -476,7 +525,7 @@ const createKidsGames = KIDS => {
   };
   // Selbst geschrieben: Groß und klein, Bindestrich und Apostroph sind egal, „a“ davor darf fehlen oder dazukommen,
   // „die“ darf fehlen, aber nicht falsch sein
-  // Fehlende Akzente im Spanischen gelten nicht als Fehler, die Kinder kennen sie von der Tastatur nicht
+  // Fehlende Akzente im Spanischen und Haken im Kroatischen gelten nicht als Fehler, deutsche Tastaturen haben sie nicht
   const bare = t => tidy(plain(t));
   const noAccents = t => t.normalize('NFD').replace(/\p{M}/gu, '');
   const tidy = t =>
@@ -487,7 +536,8 @@ const createKidsGames = KIDS => {
       .trim();
   function written(w, typed) {
     const got = bare(typed);
-    if (spanish(w)) return [plain(w), ...KIDS.words[w][2]].some(x => noAccents(tidy(x)) === noAccents(got));
+    if (spanish(w) || code(w) === 'hr')
+      return [plain(w), ...(KIDS.words[w][2] || [])].some(x => noAccents(tidy(x)) === noAccents(got));
     if (german(w)) return [bare(w), bare(w).replace(article(w), '')].includes(got);
     const ARTICLE = article(w),
       noun = got.replace(ARTICLE, '');
@@ -502,7 +552,7 @@ const createKidsGames = KIDS => {
   const wrongArticle = (w, typed) => german(w) && !written(w, typed) && written(w, bare(typed).replace(article(w), ''));
   // Hilfe nach einem Fehler: die Buchstaben, die vom Anfang an stimmen, und Striche für den Rest
   function hint(w, typed) {
-    const same = spanish(w) ? noAccents : t => t;
+    const same = spanish(w) || code(w) === 'hr' ? noAccents : t => t;
     const short = t => same(bare(t).replace(article(w), '').replaceAll(' ', ''));
     const right = short(w),
       got = short(typed);

@@ -5,7 +5,7 @@ const { openApp } = require('./browser.js');
 const kurs = require('../tools/kurs.js');
 
 const { KIDS, createKidsReport } = kurs(
-  ['kids-course.js', 'kids-english.js', 'kids-science.js', 'kids-spanish.js', 'kids-report.js'],
+  ['kids-course.js', 'kids-english.js', 'kids-science.js', 'kids-spanish.js', 'kids-extra.js', 'kids-report.js'],
   ['KIDS', 'createKidsReport']
 );
 
@@ -31,7 +31,7 @@ function step({ wrong }) {
   if (input) {
     const de = document.querySelector('#kids .k-ask, #kids .k-word').innerText;
     const word = Object.keys(KIDS.words).find(w => mine(w) && KIDS.words[w][0] === de);
-    input.value = wrong ? 'xx' : word.slice(3);
+    input.value = wrong ? 'xx' : word.replace(/^(en|es|de):/, '');
     input.form.requestSubmit();
     return 'write';
   }
@@ -83,46 +83,30 @@ async function addKid(page, name, reads) {
   await page.locator('#who option', { hasText: name }).waitFor({ state: 'attached' });
 }
 
+// Schaltet in den Einstellungen den Spielplatz für alle Fächer aller Kinder frei
+async function unlockAll(page) {
+  const locked = page.locator('[data-kid-spiel]:not(:checked)');
+  while (await locked.count()) await locked.first().click();
+}
+const READ = [10, 11, 17, 12, 13, 14, 15, 16],
+  PICTURES = [10, 17, 14, 15, 18, 16];
+const upTo = (id, n) => Array.from({ length: n }, (_, i) => id + (i + 1));
+const withNr = (id, list) => list.map(n => id + n);
+
 for (const [name, reads, ids, lang] of [
-  ['Lea', true, ['g1', 'g2', 'g3', 'g4', 'g5']],
-  ['Tin', false, ['k1', 'k2', 'k3', 'k4', 'k5']],
-  ['Lea', true, ['eg1', 'eg2', 'eg3', 'eg4', 'eg5', 'eg6'], 'Spanisch'],
-  ['Tin', false, ['ek1', 'ek2', 'ek3', 'ek4', 'ek5'], 'Spanisch'],
-  [
-    'Lea',
-    true,
-    ['e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7', 'e8', 'e9', 'e10', 'e11', 'e17', 'e12', 'e13', 'e14', 'e15', 'e16'],
-    'Englisch'
-  ],
-  ['Tin', false, ['ak1', 'ak2', 'ak3', 'ak4', 'ak5', 'ak6'], 'Englisch'],
-  [
-    'Lea',
-    true,
-    [
-      'sk1',
-      'sk2',
-      'sk3',
-      'sk4',
-      'sk5',
-      'sk6',
-      'sk7',
-      'sk8',
-      'sk9',
-      'sk16',
-      'sk10',
-      'sk11',
-      'sk12',
-      'sk13',
-      'sk14',
-      'sk15'
-    ],
-    'Sachkunde'
-  ]
+  ['Lea', true, [...upTo('g', 5), ...withNr('g', READ)]],
+  ['Tin', false, [...upTo('k', 5), ...withNr('k', PICTURES)]],
+  ['Lea', true, [...upTo('eg', 6), ...withNr('eg', READ)], 'Spanisch'],
+  ['Tin', false, [...upTo('ek', 5), ...withNr('ek', PICTURES)], 'Spanisch'],
+  ['Lea', true, [...upTo('e', 9), ...withNr('e', READ)], 'Englisch'],
+  ['Tin', false, [...upTo('ak', 6), ...withNr('ak', PICTURES)], 'Englisch'],
+  ['Lea', true, [...upTo('sk', 9), 'sk16', ...withNr('sk', [10, 11, 12, 13, 14, 15])], 'Sachkunde']
 ])
   test(`alle Spiele ${reads ? 'mit' : 'ohne'} Lesen ${lang ? `(${lang}) ` : ''}lassen sich zu Ende spielen`, async t => {
     const { page, errors, saved } = await openApp(t, { init: hurry });
     await addKid(page, name, reads);
-    const before = await saved(s => s.kids.length === 1);
+    await unlockAll(page);
+    const before = await saved(s => s.kids[0]?.spiel?.w.length === (reads ? 4 : 3));
     await page.selectOption('#who', { label: name });
     if (lang) await page.getByRole('button', { name: lang, exact: true }).click();
     assert.deepEqual(await page.locator('[data-kid=play]').evaluateAll(b => b.map(x => x.dataset.x)), ids);
@@ -143,7 +127,8 @@ for (const [name, reads, ids, lang] of [
       ids.map(id => [id, 1])
     );
     const { SKILLS } = createKidsReport(KIDS);
-    for (const x of log) assert.ok(x.r.length, x.s + ' ohne Ergebnis');
+    // „Was fehlt?“ ohne Lesen ist ein reines Merkspiel
+    for (const x of log) assert.ok(x.r.length || (!reads && x.s.endsWith('15')), x.s + ' ohne Ergebnis');
     for (const [k, w] of log.flatMap(x => x.r)) {
       assert.ok(
         SKILLS.some(([, kinds]) => kinds.includes(k)),
@@ -160,15 +145,28 @@ for (const [name, reads, ids, lang] of [
 test('wer noch nicht liest, sieht im Spiel keinen Text und hört die Anleitung', async t => {
   const { page } = await openApp(t, { init: hurry });
   await addKid(page, 'Tin', false);
+  await unlockAll(page);
   await page.selectOption('#who', { label: 'Tin' });
-  assert.equal((await page.locator('.k-isles').innerText()).replace(/[^\p{L}]/gu, ''), '');
+  assert.equal(
+    (await page.locator('.k-home .in > :not(.k-hello)').allInnerTexts()).join('').replace(/[^\p{L}]/gu, ''),
+    ''
+  );
   assert.equal((await page.locator('.k-lang').innerText()).replace(/[^\p{L}]/gu, ''), '', 'Fahnen statt Wörter');
   // Auch auf schmalen Handys stehen alle Fahnen in einer Zeile
   await page.setViewportSize({ width: 320, height: 640 });
   const tops = await page.locator('.k-flag').evaluateAll(b => b.map(x => x.offsetTop));
   assert.deepEqual([tops.length, new Set(tops).size], [3, 1]);
   await page.setViewportSize({ width: 390, height: 800 });
-  for (const id of ['k1', 'k2', 'k3', 'k4', 'k5', 'ek1', 'ek5', 'ak1', 'ak2', 'ak3', 'ak4', 'ak5', 'ak6']) {
+  for (const id of [
+    ...upTo('k', 5),
+    ...withNr('k', PICTURES),
+    'ek1',
+    'ek5',
+    'ek14',
+    ...upTo('ak', 6),
+    'ak14',
+    'ak16'
+  ]) {
     if (id === 'ek1') await page.click('[data-kid=lang][data-x=es]');
     if (id === 'ak1') await page.click('[data-kid=lang][data-x=en]');
     const before = await page.evaluate(() => window.played);
@@ -403,7 +401,9 @@ test('Schreiben: erst Hilfe, dann vormachen, und am Ende kommt das Wort noch ein
 test('Spielplatz: mit dem Stift ziehen, tippen geht auch, und er rückt nach oben, wenn alles gespielt ist', async t => {
   const { page, errors, saved, otherDevice } = await openApp(t, { init: hurry });
   await addKid(page, 'Lea', true);
+  await unlockAll(page);
   const s = await saved(x => x.kids.length === 1);
+  await saved(x => x.kids[0].spiel.w.length === 4);
   const base = KIDS.sets.filter(x => x.lang === 'en' && x.liest && !x.extra).map(x => x.id);
   await page.selectOption('#who', { label: 'Lea' });
   await page.getByRole('button', { name: 'Englisch' }).click();
@@ -462,6 +462,7 @@ test('Spielplatz: mit dem Stift ziehen, tippen geht auch, und er rückt nach obe
 test('Spielplatz: Doppeltipp beantwortet nichts Neues, Kreuzworträtsel merkt sich Fehler beim Wechseln', async t => {
   const { page, errors, saved } = await openApp(t);
   await addKid(page, 'Lea', true);
+  await unlockAll(page);
   await page.selectOption('#who', { label: 'Lea' });
   await page.getByRole('button', { name: 'Englisch' }).click();
   await page.click('[data-kid=play][data-x=e14]');
@@ -663,8 +664,8 @@ test('Fächer je Kind auswählen: Die Startseite zeigt nur die gewählten', asyn
   await addKid(page, 'Tin', false);
   await page.click('#go-mehr');
   await page.click('#m-inhalte');
-  await page.locator('.k-pick').nth(1).waitFor();
-  const [lea, tin] = [page.locator('.k-pick').nth(0), page.locator('.k-pick').nth(1)];
+  await page.locator('.k-fach').nth(1).waitFor();
+  const [lea, tin] = [page.locator('.k-fach').nth(0), page.locator('.k-fach').nth(1)];
   assert.equal(await lea.locator('input').count(), 4);
   assert.equal(await tin.locator('input').count(), 3);
   await lea.getByLabel('Sachkunde').uncheck();
@@ -679,5 +680,57 @@ test('Fächer je Kind auswählen: Die Startseite zeigt nur die gewählten', asyn
   await page.selectOption('#who', { label: 'Tin' });
   await page.locator('[data-x=k1]').waitFor();
   assert.equal(await page.locator('.k-lang').count(), 0);
+  assert.deepEqual(errors, []);
+});
+
+test('Spielplatz freischalten: neue Kinder haben ihn erst nach dem Häkchen, je Kind und Fach', async t => {
+  const { page, errors, saved, otherDevice } = await openApp(t);
+  await addKid(page, 'Lea', true);
+  await addKid(page, 'Tin', false);
+  const areas = () => page.locator('.k-area').count();
+  const box = (name, fach) =>
+    page
+      .locator('.k-row', { has: page.locator('b', { hasText: new RegExp(`^${name}$`) }) })
+      .locator(`[data-kid-spiel=${fach}]`);
+  await page.selectOption('#who', { label: 'Lea' });
+  for (const x of ['hr', 'es', 'en', 'sk']) {
+    await page.click(`[data-kid=lang][data-x=${x}]`);
+    assert.equal(await areas(), 0, x);
+  }
+  await page.selectOption('#who', '+');
+  assert.equal(await page.locator('[data-kid-spiel]').count(), 7, 'Sachkunde nur mit Lesen');
+  await box('Lea', 'hr').check();
+  await box('Tin', 'en').check();
+  await saved(x => x.kids[0].spiel.w.length + x.kids[1].spiel.w.length === 2);
+  await page.selectOption('#who', { label: 'Lea' });
+  await page.click('[data-kid=lang][data-x=hr]');
+  assert.equal(await areas(), 1);
+  await page.click('[data-kid=lang][data-x=es]');
+  assert.equal(await areas(), 0);
+  await page.selectOption('#who', { label: 'Tin' });
+  assert.equal(await areas(), 0);
+  await page.click('[data-kid=lang][data-x=en]');
+  assert.equal(await areas(), 1);
+  await page.selectOption('#who', '+');
+  await box('Tin', 'en').uncheck();
+  const s = await saved(x => x.kids.every(k => k.name !== 'Tin' || !k.spiel.w.length));
+  // Kinder von vor der Freischaltung behalten, was sie schon hatten, bis jemand es sperrt
+  const lea = s.kids.find(k => k.name === 'Lea');
+  const old = { ...lea, id: 'alt', name: 'Ida' };
+  delete old.spiel;
+  await otherDevice({ ...s, updated: Date.now(), kids: [...s.kids, old] });
+  await page.reload();
+  await page.locator('#who option', { hasText: 'Ida' }).waitFor({ state: 'attached' });
+  await page.selectOption('#who', '+');
+  assert.deepEqual(await page.locator('[data-of=alt][data-kid-spiel]').evaluateAll(b => b.map(x => x.checked)), [
+    false,
+    false,
+    true,
+    true
+  ]);
+  await box('Ida', 'en').uncheck();
+  assert.deepEqual((await saved(x => x.kids.find(k => k.id === 'alt').spiel)).kids.find(k => k.id === 'alt').spiel.w, [
+    'sk'
+  ]);
   assert.deepEqual(errors, []);
 });

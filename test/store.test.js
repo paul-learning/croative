@@ -95,6 +95,8 @@ test('gewählte Kurse und Fächer: die neueren gelten, ein Gerät mit alter Vers
   const kid = x => state({ kids: [{ id: 'a', name: 'A', liest: true, t: 5, done: {}, ...x }] });
   const [a, b, none] = [kid({ fach: { t: 1, w: ['hr'] } }), kid({ fach: { t: 2, w: ['es'] } }), kid({ t: 9 })];
   for (const m of [merge(a, b), merge(b, a), merge(none, b)]) assert.deepEqual(m.kids[0].fach.w, ['es']);
+  const [open, shut] = [kid({ spiel: { t: 1, w: ['hr'] } }), kid({ spiel: { t: 2, w: [] } })];
+  for (const m of [merge(open, shut), merge(shut, open), merge(none, shut)]) assert.deepEqual(m.kids[0].spiel.w, []);
 });
 
 test('Spielrunden der Kinder: beide Geräte zählen, die weiter gespielte Fassung gilt, alte verlieren nur Einzelheiten', () => {

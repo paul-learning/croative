@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const kurs = require('../tools/kurs.js');
 
 const { KIDS, createKidsReport } = kurs(
-  ['kids-course.js', 'kids-english.js', 'kids-science.js', 'kids-spanish.js', 'kids-report.js'],
+  ['kids-course.js', 'kids-english.js', 'kids-science.js', 'kids-spanish.js', 'kids-extra.js', 'kids-report.js'],
   ['KIDS', 'createKidsReport']
 );
 const { summary, SKILLS } = createKidsReport(KIDS);
@@ -37,8 +37,11 @@ test('Runden, Zeit und Häufigkeit je Sprache, auch von vor der Übersicht', () 
   );
   assert.deepEqual(
     hr.fresh.map(x => x.id),
-    ['g3', 'g4', 'g5']
+    ['g3', 'g4', 'g5'],
+    'gesperrter Spielplatz fehlt'
   );
+  const open = summary(kid([], { spiel: { t: 1, w: ['hr'] } }), 'hr', NOW);
+  assert.ok(open.fresh.some(x => x.id === 'g10'));
   assert.equal(hr.recent[0].t, NOW - DAY, 'neueste zuerst');
   const en = summary(k, 'en', NOW);
   assert.deepEqual([en.rounds, en.played.map(x => x.id)], [1, ['e8']]);

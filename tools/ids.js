@@ -8,7 +8,15 @@ const FILE = path.join(__dirname, '..', 'test', 'kurs-ids.json');
 
 function current() {
   const { COURSE, COURSE_ES, KIDS } = kurs(
-    ['course.js', 'course-es.js', 'kids-course.js', 'kids-english.js', 'kids-science.js', 'kids-spanish.js'],
+    [
+      'course.js',
+      'course-es.js',
+      'kids-course.js',
+      'kids-english.js',
+      'kids-science.js',
+      'kids-spanish.js',
+      'kids-extra.js'
+    ],
     ['COURSE', 'COURSE_ES', 'KIDS']
   );
   const words = units => units.flatMap(u => u.lessons.flatMap(l => l.w.map(w => w[0])));
