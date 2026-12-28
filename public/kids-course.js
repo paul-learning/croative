@@ -249,5 +249,14 @@ const KIDS = {
     ['ispod stola', 'unter dem Tisch'],
     ['u kutiji', 'in der Kiste']
   ],
-  question: w => `Gdje je ${w}?`
+  question: w => (w.startsWith('es:') ? KIDS.spanish.question(w) : `Gdje je ${w}?`),
+  // Fächer in der Reihenfolge der Auswahl. noText: gibt es auch ohne Lesen.
+  subjects: { hr: 'Kroatisch', es: 'Spanisch', en: 'Englisch', sk: 'Sachkunde' },
+  noText: ['hr', 'es'],
+  // Was dieses Kind auf seiner Startseite sieht. Ohne eigene Auswahl (kid.fach, siehe store.js) alles, was passt.
+  chosen(kid) {
+    const fits = Object.keys(KIDS.subjects).filter(x => kid.liest || KIDS.noText.includes(x));
+    const mine = fits.filter(x => kid.fach?.w.includes(x));
+    return mine.length ? mine : fits;
+  }
 };

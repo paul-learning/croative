@@ -152,7 +152,7 @@ window.Accounts = (() => {
     return [
       el(
         'p',
-        'Gäste melden sich mit eigenem Namen und Passwort an und haben einen eigenen Lernstand. Deinen sehen sie nicht.'
+        'Gäste melden sich mit eigenem Namen und Passwort an und haben einen eigenen Lernstand. Deinen sehen sie nicht. Beim ersten Anmelden wählen sie selbst, was sie lernen möchten.'
       ),
       list,
       guestForm(),

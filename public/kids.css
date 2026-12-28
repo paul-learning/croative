@@ -96,3 +96,7 @@
 .r-sum{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0 12px}.r-sum div{background:var(--card);border-radius:16px;padding:14px 16px}.r-sum dt{font-weight:600;color:var(--mute)}.r-sum dd{margin:0}.r-sum dt+dd{font:700 24px/1.25 "Baloo 2",Figtree,sans-serif}
 #report h3{font:700 18px/1.3 "Baloo 2",Figtree,sans-serif;margin:16px 0 0}
 #report ul{list-style:none;margin:0 0 12px;padding:0}#report li{padding:10px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}#report li b{font-size:17px}#report li small{display:block;font-size:15px;color:var(--mute)}
+/* Fächer: Fahnen für alle, die noch nicht lesen, und die Auswahl in den Einstellungen */
+.k-lang:has(:nth-child(4)) button{font-size:15px;letter-spacing:-.2px}.k-lang .k-flag{display:grid;place-items:center;min-height:62px}.k-flag svg{width:62px;height:42px;border-radius:7px;display:block}
+.k-pick{border:0;margin:6px 0 10px;padding:0;display:flex;flex-wrap:wrap;gap:8px}.k-pick legend{font-weight:600;padding:0;margin-bottom:6px}.k-pick label{display:flex;gap:8px;align-items:center;min-height:44px;padding:0 14px 0 10px;border:2px solid var(--line);border-radius:12px;font-weight:600;cursor:pointer}.k-pick label:has(:checked){border-color:var(--red)}.k-pick input{width:22px;height:22px;accent-color:var(--red)}
+@media(max-width:360px){.k-lang:has(:nth-child(4)){grid-auto-flow:row;grid-template-columns:1fr 1fr}}

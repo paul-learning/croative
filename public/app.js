@@ -6,9 +6,39 @@
     lesson = $('#lesson');
   const esc = s =>
     String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  const { plusDays, BADGES } = Logic;
+  const { plusDays } = Logic;
   const { ic, dog, art } = Art;
-  const { WORDS, norm, pick, build, judge, repeat, dueWords } = createExercises(COURSE);
+  // Die Kurse. go: Begrüßung auf der Startseite vor der ersten Lektion, text: Beschreibung in der Auswahl
+  const COURSES = {
+    hr: {
+      name: 'Kroatisch',
+      units: COURSE,
+      hello: 'Bok! Ich bin Pjega.',
+      go: 'Von Zagreb bis Dubrovnik, damit du am Familientisch mitkommst.',
+      text: 'Von null an, mit Schwerpunkt auf Familie und Alltag',
+      keys: 'čćšžđ',
+      praise: ['Bravo!', 'Super!', 'Odlično!', 'Tako je!', 'Svaka čast!']
+    },
+    es: {
+      name: 'Spanisch',
+      units: COURSE_ES,
+      hello: '¡Hola! Ich bin Pjega.',
+      go: 'Von Barcelona bis Sevilla, mit den ersten Sätzen für Alltag und Urlaub.',
+      text: 'Für Anfänger, mit Sätzen für Alltag und Urlaub',
+      keys: 'áéíóúñ',
+      praise: ['¡Bravo!', '¡Muy bien!', '¡Genial!', '¡Eso es!', '¡Perfecto!']
+    }
+  };
+  for (const [id, c] of Object.entries(COURSES)) Object.assign(c, createExercises(c.units, id));
+  const { norm, pick } = COURSES.hr;
+  // Der offene Kurs. useCourse stellt ihn beim Zeichnen nach dem Lernstand ein, nie mitten in einer Runde.
+  let lang = 'hr',
+    course = COURSES.hr;
+  function useCourse() {
+    lang = Logic.course(S);
+    course = COURSES[lang];
+    document.title = course.name + ' lernen';
+  }
 
   // ---------- Zustand ----------
   // S: Lernstand (store.js), sess: laufende Runde, tab: Ansicht, sub: Untermenü der Einstellungen, open: Etappe mit offenen Tipps
@@ -17,13 +47,15 @@
     tab = 'lernen',
     sub = '',
     open = null,
-    armed = false; // „Von vorn beginnen“ wurde einmal angetippt
+    armed = false, // „Von vorn beginnen“ wurde einmal angetippt
+    waiting = false, // Der Stand vom Server fehlt noch, bis dahin bleibt der Bildschirm leer
+    wish = {}; // Auswahl eines neuen Gastes, solange er noch nicht auf „Los geht’s“ getippt hat
   // Die Regeln aus logic.js für den Lernstand von jetzt
   const today = () => Logic.dayOf(new Date());
   const xp = () => Logic.totalXp(S);
   const streak = () => Logic.streak(S, today());
   const hearts = () => Logic.hearts(S, Date.now());
-  const due = () => dueWords(S, today());
+  const due = () => course.dueWords(S, today());
   const useFreezes = () => Logic.useFreezes(S, today()) && Store.save(S);
 
   // ---------- Ton ----------
@@ -72,6 +104,8 @@
       if (id === sayId && e?.name !== 'AbortError') $('#noaudio').hidden = !sess && !kids.busy();
     }
   }
+  // Text in der Sprache des Kurses
+  const tell = (t, slow, wait) => say(Logic.keyOf(lang, t), slow, wait);
   const hush = () => {
     sayId++;
     player.pause();
@@ -97,6 +131,7 @@
   }
 
   // ---------- Ansichten ----------
+  const ownName = () => (Store.user ? Store.user[0].toUpperCase() + Store.user.slice(1) : 'Ich');
   const kids = createKids({
     esc,
     ic,
@@ -111,7 +146,7 @@
       history.replaceState(null, '', '#' + t);
       go(t);
     },
-    ownName: () => (Store.user ? Store.user[0].toUpperCase() + Store.user.slice(1) : 'Ich')
+    ownName
   });
   const report = createKidsReport(KIDS, { esc, limit: Store.ROUNDS, details: Store.DETAILS, render: () => render() });
   const top = () =>
@@ -130,7 +165,7 @@
   const bar = (a, b, c = '') => `<span class="bar ${c}"><i style="width:${Math.min(100, (a / b) * 100)}%"></i></span>`;
   const V = {
     lernen() {
-      const n = Logic.nextNode(COURSE, S),
+      const n = Logic.nextNode(course.units, S),
         d = S.days[today()] || {},
         g = S.opts.goal,
         x = d.xp || 0;
@@ -141,13 +176,13 @@
             ? `Halte deine ${streak()}-Tage-Serie am Leben.`
             : xp()
               ? 'Schön, dass du da bist!'
-              : 'Bok! Ich bin Pjega.';
-      return `<section class="hero"><div class="in"><div class="say"><h1>${hello}</h1><p>${xp() ? `Heute ${x} von ${g} XP` : 'Von Zagreb bis Dubrovnik, damit du am Familientisch mitkommst.'}</p>${bar(x, g)}
+              : course.hello;
+      return `<section class="hero"><div class="in"><div class="say"><h1>${hello}</h1><p>${xp() ? `Heute ${x} von ${g} XP` : course.go}</p>${bar(x, g)}
     ${n ? `<button class="cta" id="weiter" data-start="${n.k}" data-u="${n.u.id}" data-l="${n.o?.id || ''}"><small>${xp() ? 'Weiter mit' : 'Los geht’s mit'}</small>${n.k === 'p' ? 'Prüfung ' + n.u.city : esc(n.o.title)}</button>` : `<button class="cta" id="weiter" data-start="r">Wörter wiederholen</button>`}</div>${dog(x >= g ? 'yay' : 'ok')}</div><svg class="wave" viewBox="0 0 400 20" preserveAspectRatio="none" aria-hidden="true"><path d="M0 12q25-12 50 0t50 0 50 0 50 0 50 0 50 0 50 0 50 0v9H0z"/></svg></section>
-    ${COURSE.map((u, i) => this.unit(u, i, n)).join('')}<p class="end">Weitere Etappen folgen.</p>`;
+    ${course.units.map((u, i) => this.unit(u, i, n)).join('')}<p class="end">Weitere Etappen folgen.</p>`;
     },
     unit(u, i, n) {
-      const free = Logic.unlocked(COURSE, S, i),
+      const free = Logic.unlocked(course.units, S, i),
         nodes = [
           ...u.lessons.map(l => ['l', l, ic.star]),
           ['d', u.d, ic.ear],
@@ -183,8 +218,8 @@
     },
     ueben() {
       const q = due(),
-        all = Object.keys(S.srs).filter(h => WORDS[h]),
-        dl = COURSE.filter(u => S.done[u.d.id]);
+        all = course.known(S),
+        dl = course.units.filter(u => S.done[u.d.id]);
       return `<section class="page"><div class="in"><h1>Üben</h1>${
         all.length
           ? `<div class="big"><div><strong>${q.length}</strong><p>${q.length === 1 ? 'Wort ist' : 'Wörter sind'} heute dran. Wiederholen kostet keine Herzen und bringt eins zurück.</p></div><button class="cta" id="r-start" data-start="r">${q.length ? 'Jetzt wiederholen' : 'Trotzdem üben'}</button></div>
@@ -194,18 +229,18 @@
     ${dl.length ? `<h2>Gespräche noch einmal hören</h2>${dl.map(u => `<button class="row" id="rd-${u.id}" data-start="d" data-u="${u.id}">${ic.talk}<span><b>${esc(u.d.title)}</b>${u.city}</span></button>`).join('')}` : ''}
     ${
       all.length
-        ? `<h2>Dein Wortschatz: ${all.length} von ${Object.keys(WORDS).length}</h2><ul class="words">${all
-            .sort((a, b) => a.localeCompare(b, 'hr'))
+        ? `<h2>Dein Wortschatz: ${all.length} von ${Object.keys(course.WORDS).length}</h2><ul class="words">${all
+            .sort((a, b) => a.localeCompare(b, lang))
             .map(
               h =>
-                `<li><button data-say="${esc(h)}" aria-label="${esc(h)} anhören">${ic.ear}</button><span><b lang="hr">${esc(h)}</b>${esc(WORDS[h].de)}</span><i class="box" title="Stufe ${S.srs[h][0]} von 5">${[1, 2, 3, 4, 5].map(k => `<u class="${k <= S.srs[h][0] ? 'on' : ''}"></u>`).join('')}</i></li>`
+                `<li><button data-say="${esc(h)}" aria-label="${esc(h)} anhören">${ic.ear}</button><span><b lang="${lang}">${esc(h)}</b>${esc(course.WORDS[h].de)}</span><i class="box" title="Stufe ${course.entry(S, h)[0]} von 5">${[1, 2, 3, 4, 5].map(k => `<u class="${k <= course.entry(S, h)[0] ? 'on' : ''}"></u>`).join('')}</i></li>`
             )
             .join('')}</ul>`
         : ''
     }</div></section>`;
     },
     erfolge() {
-      const l = Logic.level(S),
+      const l = Logic.level(S, lang),
         d = S.days[today()] || {},
         wk = [6, 5, 4, 3, 2, 1, 0].map(n => plusDays(today(), -n)),
         mx = Math.max(S.opts.goal, ...wk.map(k => S.days[k]?.xp || 0));
@@ -223,11 +258,13 @@
       })
       .join('')}</div>
     <h2>Laden</h2><div class="shop"><div><b>Serien-Schutz</b><p>Rettet deine Serie, wenn du einen Tag verpasst. Du hast ${S.freezes} von 2.</p><button id="buy-f" data-buy="f" ${S.coins < 50 || S.freezes > 1 ? 'disabled' : ''}>${ic.coin} 50</button></div>${S.opts.hearts ? `<div><b>Herzen auffüllen</b><p>Sofort wieder fünf Herzen. Du hast ${hearts()}.</p><button id="buy-h" data-buy="h" ${S.coins < 30 || hearts() > 4 ? 'disabled' : ''}>${ic.coin} 30</button></div>` : ''}</div>
-    <h2>Abzeichen</h2><div class="badges">${BADGES.map(([id, n, t, f]) => {
-      const [a, b] = f(S, COURSE, today()),
-        on = S.badges[id];
-      return `<div class="${on ? 'on' : ''}">${ic.star}<b lang="hr">${n}</b><p>${t}</p>${on ? '' : `<small>${Math.min(a, b)}/${b}</small>`}</div>`;
-    }).join('')}</div></div></section>`;
+    <h2>Abzeichen</h2><div class="badges">${Logic.badges(lang, course.units)
+      .map(([id, n, t, f]) => {
+        const [a, b] = f(S, null, today()),
+          on = S.badges[id];
+        return `<div class="${on ? 'on' : ''}">${ic.star}<b lang="${lang}">${n}</b><p>${t}</p>${on ? '' : `<small>${Math.min(a, b)}/${b}</small>`}</div>`;
+      })
+      .join('')}</div></div></section>`;
     },
     mehr() {
       const page = sub && MENU.find(m => m.id === sub && visible(m));
@@ -248,6 +285,14 @@
   // Untermenüs der Einstellungen, erreichbar als #mehr/ID. admin: nur für das erste Konto. server: nicht im Claude-Artefakt.
   // Leere Kästen mit id füllen updates.js, reminder.js und accounts.js. Die Rechte prüft der Server.
   const MENU = [
+    {
+      id: 'inhalte',
+      title: 'Lerninhalte',
+      text: 'Sprachen und Fächer auswählen',
+      icon: ic.talk,
+      view: () =>
+        `<h2>Für dich</h2><p>Dein Lernstand bleibt erhalten, auch wenn du eine Sprache abwählst.</p>${picks(Logic.courses(S))}<h2>Für Kinder</h2>${kids.subjects() || '<p>Kinder haben eigene Spiele und eigene Fächer: Kroatisch und Spanisch auch ganz ohne Lesen, dazu Englisch und Sachkunde.</p>'}<button class="plain" data-tab="mehr/kinder">Kinder anlegen und verwalten</button>`
+    },
     {
       id: 'lernen',
       title: 'Lernen',
@@ -309,9 +354,42 @@
     }
   ];
   const visible = m => (!m.admin || Store.admin) && !(m.server && window.claude);
+  // Sprachen zum Ankreuzen. Mit last bleibt mindestens eine an.
+  const picks = (on, last = on.length === 1) =>
+    `<div class="picks">${Object.entries(COURSES)
+      .map(
+        ([id, c]) =>
+          `<label><input type="checkbox" id="c-${id}" data-pick="${id}" ${on.includes(id) ? 'checked' : ''} ${last && on.includes(id) ? 'disabled' : ''}><span><b>${c.name}</b>${c.text}</span></label>`
+      )
+      .join('')}</div>`;
+  // Neue Gäste stellen sich zuerst ihre Inhalte zusammen. Wer schon gelernt oder Kinder angelegt hat, wird nicht gefragt.
+  const asks = () => Store.user && !Store.admin && !S.opts.courses && !xp() && !S.kids?.length;
+  function welcome() {
+    const mine = Object.keys(COURSES).filter(id => wish[id]);
+    return `<main class="page"><div class="in"><div class="k-hi">${dog('yay')}<h1>Hallo, ${esc(ownName())}!</h1></div><h2>Was möchtest du lernen?</h2><p>Such dir aus, was du magst, gern auch beides. Ändern kannst du es jederzeit in den Einstellungen unter „Lerninhalte“.</p>${picks(mine, false)}<h2>Lernen Kinder mit?</h2><div class="picks"><label><input type="checkbox" id="c-kids" data-pick="kids" ${wish.kids ? 'checked' : ''}><span><b>Ja, auch Kinder</b>Eigene Spiele ohne Punkte, auf Wunsch ganz ohne Lesen. Du legst sie im nächsten Schritt an.</span></label></div><button class="cta" id="choose" data-choose ${mine.length ? '' : 'disabled'}>Los geht’s</button><button class="plain" id="logout" data-logout>Abmelden</button></div></main>`;
+  }
+  // Mit mehreren Sprachen wechselt man oben auf jeder Seite
+  const switcher = () => {
+    const mine = Logic.courses(S);
+    if (mine.length < 2 || tab === 'mehr') return '';
+    return `<div class="langs" role="group" aria-label="Sprache">${mine.map(id => `<button id="to-${id}" data-course="${id}" aria-pressed="${id === lang}">${COURSES[id].name}</button>`).join('')}</div>`;
+  };
+  function pickContent(id, on) {
+    if (asks()) wish[id] = on;
+    else {
+      const now = Logic.courses(S);
+      S.opts.courses = Logic.COURSES.filter(x => (x === id ? on : now.includes(x)));
+      Store.save(S);
+    }
+    render();
+    $('#c-' + id)?.focus();
+  }
   function render() {
+    if (waiting) return;
+    useCourse();
+    if (asks()) return void (app.innerHTML = welcome());
     if (kids.kid()) return void (app.innerHTML = kids.home());
-    app.innerHTML = top() + `<main>${V[tab]()}</main>` + nav();
+    app.innerHTML = top() + `<main>${switcher()}${V[tab]()}</main>` + nav();
     window.Updates?.draw();
     window.Install?.();
     window.Reminder?.draw();
@@ -329,16 +407,17 @@
 
   // ---------- Ablauf ----------
   function start(kind, uid, lid) {
-    const u = COURSE.find(x => x.id === uid),
+    const u = course.units.find(x => x.id === uid),
       l = u?.lessons.find(x => x.id === lid);
     if (S.opts.hearts && kind === 'l' && hearts() < 1) {
       sess = { end: 'empty' };
       return draw();
     }
-    const steps = build(kind, u, l, S, today());
+    const steps = course.build(kind, u, l, S, today());
     if (!steps.length) return;
     sess = {
       kind,
+      lang,
       u: uid,
       l: lid,
       steps,
@@ -354,7 +433,9 @@
       seen: {},
       show: false
     };
-    (u ? [u.id] : [...new Set(steps.flatMap(s => AUDIO[s.hr]?.[0] || []))]).forEach(p => pack(p).catch(() => {}));
+    (u ? [u.id] : [...new Set(steps.flatMap(s => AUDIO[Logic.keyOf(lang, s.hr)]?.[0] || []))]).forEach(p =>
+      pack(p).catch(() => {})
+    );
     draw();
     auto();
   }
@@ -362,14 +443,14 @@
   function auto() {
     const s = cur();
     if (!s || sess.end) return;
-    if (['hd', 'lh'].includes(s.m)) say(s.hr);
+    if (['hd', 'lh'].includes(s.m)) tell(s.hr);
   }
   function check(val) {
     const s = cur();
     if (sess.res) return;
     if (s.t === 'type') sess.txt = val;
     else if (s.t !== 'bank') sess.ans = [val];
-    const { ok } = (sess.res = judge(s, s.t === 'bank' ? sess.ans : val));
+    const { ok } = (sess.res = course.judge(s, s.t === 'bank' ? sess.ans : val));
     if (ok) {
       sess.good++;
       sess.combo++;
@@ -378,17 +459,17 @@
     } else {
       sess.bad++;
       sess.combo = 0;
-      if (s.t !== 'q') sess.steps.push(repeat(s));
+      if (s.t !== 'q') sess.steps.push(course.repeat(s));
       if (sess.kind === 'l' && S.opts.hearts) Logic.loseHeart(S, Date.now());
     }
     if (s.key) {
-      Logic.grade(S, s.key, ok, !sess.seen[s.key], today());
+      Logic.grade(S, Logic.keyOf(lang, s.key), ok, !sess.seen[s.key], today());
       sess.seen[s.key] = 1;
     }
     Store.save(S);
     beep(ok);
     draw();
-    if (s.t !== 'q' && !(ok && s.m === 'lh')) say(s.hr);
+    if (s.t !== 'q' && !(ok && s.m === 'lh')) tell(s.hr);
     $('#next')?.focus({ preventScroll: true });
   }
   function advance() {
@@ -396,7 +477,7 @@
     const s = cur();
     if (s.t === 'intro')
       s.w.forEach(h => {
-        S.srs[h] ||= [0, today(), 0];
+        S.srs[Logic.keyOf(lang, h)] ||= [0, today(), 0];
       });
     if (sess.kind === 'l' && S.opts.hearts && hearts() < 1 && sess.i < sess.steps.length - 1) {
       sess.end = 'empty';
@@ -418,7 +499,7 @@
     lesson.querySelector('main').scrollTop = 0;
   }
   function finish() {
-    sess.sum = Logic.reward(COURSE, S, sess, today(), Date.now());
+    sess.sum = Logic.reward(course.units, S, sess, today(), Date.now());
     sess.end = 'win';
     Store.save(S);
     beep(true);
@@ -445,30 +526,30 @@
       .join('')}</div>`;
   const T = {
     intro: s =>
-      `<h2>Neue Wörter</h2><p>Tippe sie an und sprich sie laut nach.</p><ul class="intro">${s.w.map((h, i) => `<li><button id="w${i}" data-say="${esc(h)}">${ic.ear}<b lang="hr">${esc(h)}</b><span>${esc(WORDS[h].de)}</span></button></li>`).join('')}</ul>`,
+      `<h2>Neue Wörter</h2><p>Tippe sie an und sprich sie laut nach.</p><ul class="intro">${s.w.map((h, i) => `<li><button id="w${i}" data-say="${esc(h)}">${ic.ear}<b lang="${lang}">${esc(h)}</b><span>${esc(course.WORDS[h].de)}</span></button></li>`).join('')}</ul>`,
     choice: (s, r) =>
-      `<h2>${s.m === 'dh' ? 'Wie heißt das auf Kroatisch?' : s.m === 'lh' ? 'Was hörst du?' : 'Was bedeutet das?'}</h2>${s.m === 'dh' ? `<p class="ask">${esc(s.de)}</p>` : s.m === 'lh' ? hearBox(s, r) : `<p class="ask" lang="hr">${spk(s.hr)}${esc(s.hr)}</p>`}${opts(s, r)}`,
+      `<h2>${s.m === 'dh' ? `Wie heißt das auf ${course.name}?` : s.m === 'lh' ? 'Was hörst du?' : 'Was bedeutet das?'}</h2>${s.m === 'dh' ? `<p class="ask">${esc(s.de)}</p>` : s.m === 'lh' ? hearBox(s, r) : `<p class="ask" lang="${lang}">${spk(s.hr)}${esc(s.hr)}</p>`}${opts(s, r)}`,
     gap: (s, r) =>
-      `<h2>Was fehlt?</h2><p class="ask" lang="hr">${esc(s.s).replace('___', `<u>${r ? esc(s.a) : '&nbsp;'}</u>`)}</p><p class="hint">${esc(s.de)}</p>${opts(s, r)}`,
+      `<h2>Was fehlt?</h2><p class="ask" lang="${lang}">${esc(s.s).replace('___', `<u>${r ? esc(s.a) : '&nbsp;'}</u>`)}</p><p class="hint">${esc(s.de)}</p>${opts(s, r)}`,
     q: (s, r) =>
       `<h2>${esc(s.q)}</h2><button class="plain" id="again" data-replay>${ic.ear} Gespräch noch einmal hören</button>${opts(s, r)}`,
     bank: (
       s,
       r
-    ) => `<h2>${s.m === 'dh' ? 'Sag es auf Kroatisch' : s.m === 'lh' ? 'Was wurde gesagt?' : 'Was heißt das auf Deutsch?'}</h2>${s.m === 'dh' ? `<p class="ask">${esc(s.de)}</p>` : s.m === 'lh' ? hearBox(s, r) : `<p class="ask" lang="hr">${spk(s.hr)}${esc(s.hr)}</p>`}
+    ) => `<h2>${s.m === 'dh' ? `Sag es auf ${course.name}` : s.m === 'lh' ? 'Was wurde gesagt?' : 'Was heißt das auf Deutsch?'}</h2>${s.m === 'dh' ? `<p class="ask">${esc(s.de)}</p>` : s.m === 'lh' ? hearBox(s, r) : `<p class="ask" lang="${lang}">${spk(s.hr)}${esc(s.hr)}</p>`}
     <div class="line" aria-label="Deine Antwort">${sess.ans.map((i, k) => `<button id="a${k}" data-back="${k}" ${r ? 'disabled' : ''}>${esc(s.tiles[i])}</button>`).join('')}</div><div class="tiles">${s.tiles.map((t, i) => `<button id="t${i}" data-tile="${i}" ${r || sess.ans.includes(i) ? 'disabled' : ''} class="${sess.ans.includes(i) ? 'used' : ''}">${esc(t)}</button>`).join('')}</div>`,
     type: (s, r) =>
-      `<h2>Schreib es auf Kroatisch</h2><p class="ask">${esc(s.de)}</p><input id="answer" lang="hr" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Deine Antwort" value="${esc(sess.txt || '')}" ${r ? 'disabled' : ''}><div class="keys">${[...'čćšžđ'].map(c => `<button id="k-${c.charCodeAt(0)}" data-key="${c}" ${r ? 'disabled' : ''}>${c}</button>`).join('')}</div>`,
+      `<h2>Schreib es auf ${course.name}</h2><p class="ask">${esc(s.de)}</p><input id="answer" lang="${lang}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Deine Antwort" value="${esc(sess.txt || '')}" ${r ? 'disabled' : ''}><div class="keys">${[...course.keys].map(c => `<button id="k-${c.charCodeAt(0)}" data-key="${c}" ${r ? 'disabled' : ''}>${c}</button>`).join('')}</div>`,
     match: s =>
-      `<h2>Finde die Paare</h2><div class="match"><div>${s.p.map((p, i) => `<button id="ml${i}" data-ml="${i}" lang="hr" ${s.got.includes(i) ? 'disabled' : ''} class="${sess.sel?.[0] === 'l' && sess.sel[1] === i ? 'sel' : ''}">${esc(p[0])}</button>`).join('')}</div><div>${s.R.map(i => `<button id="mr${i}" data-mr="${i}" ${s.got.includes(i) ? 'disabled' : ''} class="${sess.sel?.[0] === 'r' && sess.sel[1] === i ? 'sel' : ''}">${esc(s.p[i][1])}</button>`).join('')}</div></div>`,
+      `<h2>Finde die Paare</h2><div class="match"><div>${s.p.map((p, i) => `<button id="ml${i}" data-ml="${i}" lang="${lang}" ${s.got.includes(i) ? 'disabled' : ''} class="${sess.sel?.[0] === 'l' && sess.sel[1] === i ? 'sel' : ''}">${esc(p[0])}</button>`).join('')}</div><div>${s.R.map(i => `<button id="mr${i}" data-mr="${i}" ${s.got.includes(i) ? 'disabled' : ''} class="${sess.sel?.[0] === 'r' && sess.sel[1] === i ? 'sel' : ''}">${esc(s.p[i][1])}</button>`).join('')}</div></div>`,
     dialog: s => {
-      const d = COURSE.find(u => u.id === s.u).d,
+      const d = course.units.find(u => u.id === s.u).d,
         who = [...new Set(d.lines.map(l => l[0]))];
-      return `<h2>${esc(d.title)}</h2><p>Hör erst einmal nur zu. Du musst nicht jedes Wort verstehen, der Kern reicht.</p><div class="ctl"><button class="play" id="play" data-play>${ic.ear} ${s.seen ? 'Noch einmal' : 'Gespräch abspielen'}</button><button class="plain" id="text" data-text>${sess.show ? 'Text verbergen' : 'Text zeigen'}</button></div><ol class="dlg">${d.lines.map((l, i) => `<li class="${who.indexOf(l[0]) % 2 ? 'r' : ''}" id="dl${i}"><button data-say="${esc(l[1])}" aria-label="${esc(l[0])} anhören"><b>${esc(l[0])}</b>${sess.show ? `<span lang="hr">${esc(l[1])}</span><small>${esc(l[2])}</small>` : '<i class="snd"></i>'}</button></li>`).join('')}</ol>`;
+      return `<h2>${esc(d.title)}</h2><p>Hör erst einmal nur zu. Du musst nicht jedes Wort verstehen, der Kern reicht.</p><div class="ctl"><button class="play" id="play" data-play>${ic.ear} ${s.seen ? 'Noch einmal' : 'Gespräch abspielen'}</button><button class="plain" id="text" data-text>${sess.show ? 'Text verbergen' : 'Text zeigen'}</button></div><ol class="dlg">${d.lines.map((l, i) => `<li class="${who.indexOf(l[0]) % 2 ? 'r' : ''}" id="dl${i}"><button data-say="${esc(l[1])}" aria-label="${esc(l[0])} anhören"><b>${esc(l[0])}</b>${sess.show ? `<span lang="${lang}">${esc(l[1])}</span><small>${esc(l[2])}</small>` : '<i class="snd"></i>'}</button></li>`).join('')}</ol>`;
     }
   };
   const hearBox = (s, r) =>
-    `<div class="hear">${spk(s.hr, 1)}${r || sess.show ? `<p lang="hr">${esc(s.hr)}</p>` : '<button class="plain" id="show" data-text>Text zeigen</button>'}</div>`;
+    `<div class="hear">${spk(s.hr, 1)}${r || sess.show ? `<p lang="${lang}">${esc(s.hr)}</p>` : '<button class="plain" id="show" data-text>Text zeigen</button>'}</div>`;
   function draw() {
     lesson.hidden = !sess;
     document.body.classList.toggle('busy', !!sess);
@@ -488,7 +569,7 @@
       (s.t === 'type' && (sess.txt || '').trim());
     lesson.innerHTML = `<header><button id="quit" data-quit aria-label="Runde beenden">${ic.x}</button>${bar(sess.i, sess.steps.length)}${sess.kind === 'l' && S.opts.hearts ? `<b class="stat">${ic.heart}${hearts()}</b>` : sess.kind === 'p' ? `<b class="stat">${Math.max(0, 3 - sess.bad)} Fehler frei</b>` : ''}</header>
   <main><div class="in">${s.again ? '<p class="again">Noch einmal von vorhin</p>' : sess.combo >= 5 ? `<p class="again hot">${sess.combo} richtig in Folge</p>` : ''}${T[s.t](s, r)}</div></main>
-  <footer class="${r ? (r.ok ? 'good' : 'bad') : ''}" aria-live="polite"><div class="in">${r ? `<div class="fb">${r.ok ? ic.ok : ic.x}<p><b>${r.ok ? r.hint || pick(['Bravo!', 'Super!', 'Odlično!', 'Tako je!', 'Svaka čast!'], 1)[0] : 'Nicht ganz.'}</b>${s.t === 'q' ? (r.ok ? '' : esc(s.opts[s.a])) : `<span lang="hr">${esc(s.hr)}</span> ${esc(s.de)}`}</p></div>` : ''}
+  <footer class="${r ? (r.ok ? 'good' : 'bad') : ''}" aria-live="polite"><div class="in">${r ? `<div class="fb">${r.ok ? ic.ok : ic.x}<p><b>${r.ok ? r.hint || pick(course.praise, 1)[0] : 'Nicht ganz.'}</b>${s.t === 'q' ? (r.ok ? '' : esc(s.opts[s.a])) : `<span lang="${lang}">${esc(s.hr)}</span> ${esc(s.de)}`}</p></div>` : ''}
   ${s.t === 'match' || ((s.t === 'choice' || s.t === 'gap' || s.t === 'q') && !r) ? '' : `<button class="cta" id="next" data-next ${can ? '' : 'disabled'}>${r || s.t === 'intro' ? 'Weiter' : s.t === 'dialog' ? 'Zu den Fragen' : 'Prüfen'}</button>`}</div></footer>`;
     lesson.querySelector('main').scrollTop = scroll;
     if (s.t === 'type' && !r) {
@@ -506,17 +587,17 @@
   <div class="res"><div><strong>+${q.x}</strong>XP</div><div><strong>${q.pc}%</strong>richtig</div><div><strong>+${q.c}</strong>Münzen</div></div>${q.up ? `<p class="st">${ic.flame}${q.st === 1 ? 'Tag 1 deiner Serie. Bis morgen!' : `${q.st} Tage in Folge!`}</p>` : ''}${q.news.length ? `<ul>${q.news.map(n => `<li>${ic.star}${esc(n)}</li>`).join('')}</ul>` : ''}<button class="cta" id="fin" data-quit>Weiter</button></div></main>`
         : e === 'fail'
           ? `<main class="fin"><div class="in">${dog('sad')}<h1>Diesmal noch nicht</h1><p>Mehr als drei Fehler. Geh die Lektionen der Etappe noch einmal durch, dann klappt es.</p><button class="cta" id="fin" data-quit>Zurück zur Reise</button></div></main>`
-          : `<main class="fin"><div class="in">${dog('sad')}<h1>Keine Herzen mehr</h1><p>Alle 20 Minuten kommt eins zurück. Schneller geht es mit einer Wiederholung.</p>${Object.keys(S.srs).length ? '<button class="cta" id="fin-r" data-start="r">Wiederholen und ein Herz holen</button>' : ''}${S.coins >= 30 ? `<button class="cta alt" id="fin-b" data-buy="h">Auffüllen für 30 Münzen</button>` : ''}<button class="plain" id="fin" data-quit>Später weiter</button></div></main>`;
+          : `<main class="fin"><div class="in">${dog('sad')}<h1>Keine Herzen mehr</h1><p>Alle 20 Minuten kommt eins zurück. Schneller geht es mit einer Wiederholung.</p>${course.known(S).length ? '<button class="cta" id="fin-r" data-start="r">Wiederholen und ein Herz holen</button>' : ''}${S.coins >= 30 ? `<button class="cta alt" id="fin-b" data-buy="h">Auffüllen für 30 Münzen</button>` : ''}<button class="plain" id="fin" data-quit>Später weiter</button></div></main>`;
   }
   async function play() {
     const s = cur(),
-      d = COURSE.find(u => u.id === s.u).d;
+      d = course.units.find(u => u.id === s.u).d;
     let id;
     for (const [i, l] of d.lines.entries()) {
       document.querySelectorAll('.dlg .on').forEach(x => x.classList.remove('on'));
       $('#dl' + i)?.classList.add('on');
       $('#dl' + i)?.scrollIntoView({ block: 'nearest' });
-      const p = say(l[1], false, true);
+      const p = tell(l[1], false, true);
       id = sayId;
       await p;
       if (id !== sayId || cur() !== s) break;
@@ -528,7 +609,7 @@
   }
   function pair(side, i) {
     const s = cur();
-    if (side === 'l') say(s.p[i][0]);
+    if (side === 'l') tell(s.p[i][0]);
     const o = sess.sel;
     if (!o || o[0] === side) {
       sess.sel = [side, i];
@@ -564,11 +645,23 @@
     if (d.tab) {
       if (location.hash.slice(1) === d.tab) go(d.tab);
       else location.hash = d.tab;
+    } else if (d.course) {
+      S.opts.course = d.course;
+      Store.save(S);
+      open = null;
+      render();
+      $('#to-' + d.course)?.focus();
+    } else if ('choose' in d) {
+      S.opts.courses = Logic.COURSES.filter(id => wish[id]);
+      Store.save(S);
+      const to = wish.kids ? 'mehr/kinder' : 'lernen';
+      if (location.hash.slice(1) === to) go(to);
+      else location.hash = to;
     } else if (d.start) start(d.start, d.u, d.l);
     else if (d.tips) {
       open = open === d.tips ? null : d.tips;
       render();
-    } else if ('say' in d) say(d.say, 'slow' in d);
+    } else if ('say' in d) tell(d.say, 'slow' in d);
     else if (d.goal) {
       S.opts.goal = +d.goal;
       Store.save(S);
@@ -589,7 +682,9 @@
         render();
       } else {
         const ep = (S.epoch || 0) + 1;
+        const { courses, course } = S.opts;
         S = { ...Store.blank(), kids: S.kids }; // die Kinder behalten ihre Spiele
+        Object.assign(S.opts, courses && { courses, course }); // und du deine Auswahl
         S.epoch = ep;
         Store.save(S);
         location.hash = 'lernen';
@@ -627,7 +722,7 @@
     } else if ('optI' in d) check(s.t === 'gap' ? s.opts[+d.optI] : +d.optI);
     else if (d.tile) {
       sess.ans.push(+d.tile);
-      if (s.m === 'dh') say(norm(s.tiles[+d.tile]));
+      if (s.m === 'dh') tell(norm(s.tiles[+d.tile]));
       draw();
     } else if (d.back) {
       sess.ans.splice(+d.back, 1);
@@ -649,6 +744,7 @@
   });
   document.addEventListener('change', e => {
     const k = e.target.dataset?.opt;
+    if (e.target.dataset?.pick) return pickContent(e.target.dataset.pick, e.target.checked);
     if (k) {
       S.opts[k] = e.target.checked;
       Store.save(S);
@@ -696,6 +792,14 @@
   function boot(d) {
     if (d?.sess) sess = d.sess;
     useFreezes();
+    // Auf einem neuen Gerät kurz auf den Server warten, sonst blitzt ein leerer Lernstand auf
+    waiting = Store.fresh && !window.claude;
+    const show = () => {
+      if (!waiting) return;
+      waiting = false;
+      render();
+    };
+    setTimeout(show, 3000);
     go(location.hash.slice(1), true);
     if (sess) draw();
     if (!window.claude) {
@@ -709,6 +813,7 @@
       () => S,
       m => {
         S = m;
+        waiting = false;
         Store.keep(S);
         useFreezes();
         const typing = document.activeElement?.matches(
@@ -719,7 +824,7 @@
         if (Store.outdated && canReload()) return location.reload();
         render();
       }
-    );
+    ).then(show);
   }
   window.claude?.hot?.snapshot?.(() => ({ sess }));
   window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data);

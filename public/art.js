@@ -1,4 +1,4 @@
-// Alle Bilder als SVG-Text: Symbole, Pjega der Dalmatiner und die sieben Städte.
+// Alle Bilder als SVG-Text: Symbole, Pjega der Dalmatiner und die Städte der beiden Kurse.
 const Art = (() => {
   const I = (p, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
   const ic = {
@@ -71,7 +71,31 @@ ${m === 'yay' ? '<path d="M41 46q5-8 10 0" stroke="#23272b" stroke-width="3.500"
     Zadar: `<path d="M58 110V58h56v52z" fill="${L}"/><path d="M96 58h18v52H96z" fill="${D}"/><path d="M66 58V38h40v20z" fill="${L}"/><path d="M94 38h12v20H94z" fill="${D}"/><path d="M62 38l24-14 24 14zM54 60l12-8h40l12 8z" fill="${R}"/>${win(70, 72, 6, 14)}${win(83, 72, 6, 14)}${win(74, 42)}${win(86, 42)}<path d="M130 110V34h20v76z" fill="${L}"/><path d="M143 34h7v76h-7z" fill="${D}"/><path d="M127 34l13-24 13 24z" fill="${R}"/>${win(136, 42)}${win(136, 60)}${win(136, 78)}`,
     Šibenik: `<path d="M50 110V70h110v40z" fill="${L}"/><path d="M130 70h30v40h-30z" fill="${D}"/><path d="M50 70a55 34 0 0 1 72 0z" fill="${D}"/><path d="M118 70V48h30v22z" fill="${L}"/><path d="M116 48a17 24 0 0 1 34 0z" fill="#eadfc6"/><path d="M133 24a17 24 0 0 1 17 24h-9q0-14-8-24z" fill="#c9bd9f"/><path d="M133 12v12" stroke="${W}" stroke-width="2.500"/><circle cx="84" cy="82" r="8" fill="${W}"/><path d="M76 110V99a8 8 0 0 1 16 0v11z" fill="${RD}"/>${win(123, 54)}${win(131, 54)}${win(139, 54)}${win(112, 84)}${win(140, 84)}`,
     Split: `<path d="M94 110V30h28v80z" fill="${L}"/><path d="M112 30h10v80h-10z" fill="${D}"/><path d="M92 32l16-24 16 24z" fill="${R}"/>${[38, 56, 74].map(y => win(99, y, 6, 12) + win(110, y, 6, 12)).join('')}<path d="M90 52h36M90 70h36M90 90h36" stroke="#bfb291" stroke-width="3"/><path d="M40 110V76h48v34zM128 110V80h40v30z" fill="${L}"/><path d="M36 76l28-14 28 14zM124 80l24-12 24 12z" fill="${R}"/>${win(48, 88)}${win(62, 88)}${win(138, 90)}${win(152, 90)}<path d="M180 110q-4-26 0-44" stroke="#8a6a3f" stroke-width="4" fill="none"/><path d="M180 66q-16-6-20 8M180 66q16-8 20 6M180 66q-8-16-20-10M180 66q8-16 18-10" stroke="#3f8f5b" stroke-width="4" fill="none" stroke-linecap="round"/>`,
-    Dubrovnik: `<path d="M26 110V76h160v34z" fill="${L}"/><path d="M26 76v-6h8v6h8v-6h8v6h8v-6h8v6h60v-6h8v6h8v-6h8v6h8v-6h8v6h8v-6h8v6z" fill="${L}"/><path d="M74 110V44h44v66z" fill="${L}"/><path d="M102 44h16v66h-16z" fill="${D}"/><path d="M68 46V32h8v6h8v-6h8v6h8v-6h8v6h8v-6h8v14z" fill="#eadfc6"/><path d="M86 32V18h20v14z" fill="${L}"/><path d="M96 18V4l16 5-16 5" fill="#d7263d" stroke="#d7263d" stroke-width="2"/>${win(84, 58)}${win(96, 58)}${win(44, 88)}${win(140, 88)}${win(160, 88)}<path d="M140 76V60h24v16z" fill="${L}"/><path d="M137 60l15-9 15 9z" fill="${R}"/>`
+    Dubrovnik: `<path d="M26 110V76h160v34z" fill="${L}"/><path d="M26 76v-6h8v6h8v-6h8v6h8v-6h8v6h60v-6h8v6h8v-6h8v6h8v-6h8v6h8v-6h8v6z" fill="${L}"/><path d="M74 110V44h44v66z" fill="${L}"/><path d="M102 44h16v66h-16z" fill="${D}"/><path d="M68 46V32h8v6h8v-6h8v6h8v-6h8v6h8v-6h8v14z" fill="#eadfc6"/><path d="M86 32V18h20v14z" fill="${L}"/><path d="M96 18V4l16 5-16 5" fill="#d7263d" stroke="#d7263d" stroke-width="2"/>${win(84, 58)}${win(96, 58)}${win(44, 88)}${win(140, 88)}${win(160, 88)}<path d="M140 76V60h24v16z" fill="${L}"/><path d="M137 60l15-9 15 9z" fill="${R}"/>`,
+    // Sagrada Família
+    Barcelona: `<path d="M56 110V82h98v28z" fill="${L}"/><path d="M118 82h36v28h-36z" fill="${D}"/>${[
+      [62, 34],
+      [82, 16],
+      [112, 16],
+      [132, 34]
+    ]
+      .map(
+        ([x, y], i) =>
+          `<path d="M${x} 110V${y + 34}q1-24 8-34 7 10 8 34v${76 - y}z" fill="${i > 1 ? '#eadfc6' : L}"/><path d="M${x + 5} ${y + 34}h2v26h-2zM${x + 10} ${y + 34}h2v26h-2z" fill="${W}"/><circle cx="${x + 8}" cy="${y}" r="3.500" fill="#ffd21f"/>`
+      )
+      .join(
+        ''
+      )}<path d="M94 110V92q11-20 22 0v18z" fill="${RD}"/><path d="M105 4v24M99 10h12" stroke="#d7263d" stroke-width="3"/>`,
+    // Stadt der Künste und der Wissenschaften
+    Valencia: `<path d="M22 110q48-74 128-46 28 12 38 46z" fill="${L}"/><path d="M104 58q26 0 46 6 28 12 38 46h-34q-6-34-50-52z" fill="${D}"/><path d="M50 110q42-48 104 0z" fill="${W}"/><path d="M66 110q8-18 14-23M88 110V83M110 110V84M132 110q-4-14-8-20" stroke="${L}" stroke-width="3" fill="none"/><path d="M14 62q58-50 132-26-60-6-132 26z" fill="#fff"/><path d="M80 36q34-6 66 0-40-3-66 0z" fill="#8fd0dc"/>`,
+    // Puerta de Alcalá
+    Madrid: `<path d="M30 110V60h150v50z" fill="${L}"/><path d="M142 60h38v50h-38z" fill="${D}"/><path d="M76 60V40h58v20z" fill="${L}"/><path d="M118 40h16v20h-16z" fill="${D}"/><path d="M72 40h66l-33-18z" fill="#eadfc6"/><path d="M26 56h158v7H26z" fill="#bfb291"/>${[56, 86, 116, 146].map((x, i) => `<path d="M${x - 2} 110V${i % 3 ? 86 : 90}a10 10 0 0 1 20 0v${i % 3 ? 24 : 20}z" transform="translate(-6)" fill="${W}"/>`).join('')}<path d="M36 78h8v32h-8zM166 78h8v32h-8z" fill="${W}"/><path d="M105 22V8l12 4-12 4" fill="#d7263d" stroke="#d7263d" stroke-width="2"/>`,
+    // Alcázar auf dem Hügel
+    Toledo: `<path d="M14 112q20-30 60-32h70q40 4 54 32z" fill="#b9a06a"/><path d="M58 84V48h92v36z" fill="${L}"/><path d="M118 48h32v36h-32z" fill="${D}"/>${[52, 138].map(x => `<path d="M${x} 84V34h18v50z" fill="${x > 100 ? D : L}"/><path d="M${x - 2} 34l11-24 11 24z" fill="#5b6b78"/>`).join('')}${[78, 92, 106, 120].map(x => win(x, 54, 6, 10) + win(x, 70, 6, 10)).join('')}${win(58, 44)}${win(144, 44)}<path d="M34 112V98h16v14zM156 112V96h18v16z" fill="${L}"/><path d="M31 98l11-8 11 8zM153 96l12-8 12 8z" fill="${R}"/>`,
+    // Löwenhof der Alhambra
+    Granada: `<path d="M24 110V58h162v52z" fill="#e8b98f"/><path d="M136 58h50v52h-50z" fill="#d19a6d"/><path d="M20 58l12-14h146l12 14z" fill="${R}"/><path d="M84 44V22h42v22z" fill="#e8b98f"/><path d="M110 22h16v22h-16z" fill="#d19a6d"/><path d="M80 22l25-14 25 14z" fill="${R}"/>${win(94, 26, 7, 12)}${win(108, 26, 7, 12)}${[34, 58, 82, 106, 130, 154].map(x => `<path d="M${x} 110V82q-3-10 9-16 12 6 9 16v28z" fill="${W}"/><path d="M${x - 4} 80h3v30h-3zM${x + 19} 80h3v30h-3z" fill="${L}"/>`).join('')}<path d="M92 112h26l-5-8H97z" fill="#8fd0dc"/>`,
+    // Giralda
+    Sevilla: `<path d="M118 110V74h64v36z" fill="${L}"/><path d="M154 74h28v36h-28z" fill="${D}"/><path d="M114 74l36-16 36 16z" fill="${R}"/>${win(128, 84)}${win(142, 84)}${win(162, 84)}<path d="M66 110V44h36v66z" fill="#eadfc6"/><path d="M90 44h12v66H90z" fill="${D}"/><path d="M62 40h44v6H62z" fill="#bfb291"/><path d="M71 40V26h26v14zM77 26V16h14v10z" fill="${L}"/><path d="M77 16q7-10 14 0z" fill="${R}"/><path d="M84 9V2l7 3" fill="none" stroke="#9a6b00" stroke-width="2.500"/>${win(76, 30, 5, 9)}${win(87, 30, 5, 9)}${[54, 72, 90].map(y => win(75, y, 6, 12) + win(87, y, 6, 12)).join('')}<path d="M36 110V70" stroke="#8a5a33" stroke-width="5"/><path d="M36 72q-20-8-24 8 12-8 24-8 12 0 22 10-2-20-22-10-6-18-20-10 12 0 20 10 6-12 20-8-14 0-20 8z" fill="#3aa648"/>`
   };
   const art = c =>
     `<svg class="art" viewBox="0 0 210 130" aria-hidden="true"><path d="M8 122q6-14 40-14h116q34 0 40 14z" fill="#8fae6b"/><path d="M0 126q8-10 30-9h150q22-1 30 9z" fill="${D}"/>${ART[c]}</svg>`;

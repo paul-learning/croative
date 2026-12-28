@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const kurs = require('../tools/kurs.js');
 
 const { KIDS, createKidsReport } = kurs(
-  ['kids-course.js', 'kids-english.js', 'kids-science.js', 'kids-report.js'],
+  ['kids-course.js', 'kids-english.js', 'kids-science.js', 'kids-spanish.js', 'kids-report.js'],
   ['KIDS', 'createKidsReport']
 );
 const { summary, SKILLS } = createKidsReport(KIDS);

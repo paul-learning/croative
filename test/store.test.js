@@ -87,6 +87,16 @@ test('eigene Wörter der Kinder: die neueren gelten, ein Gerät mit alter Versio
   assert.ok(!('en' in merge(kid(1, { t: 1, w: 'x' }), kid(2)).kids[0]));
 });
 
+test('gewählte Kurse und Fächer: die neueren gelten, ein Gerät mit alter Version löscht sie nicht', () => {
+  const chosen = state({ updated: 100, opts: { goal: 30, courses: ['es'], course: 'es' } });
+  const old = state({ updated: 200, opts: { goal: 60 } });
+  for (const m of [merge(chosen, old), merge(old, chosen)])
+    assert.deepEqual(m.opts, { goal: 60, courses: ['es'], course: 'es' });
+  const kid = x => state({ kids: [{ id: 'a', name: 'A', liest: true, t: 5, done: {}, ...x }] });
+  const [a, b, none] = [kid({ fach: { t: 1, w: ['hr'] } }), kid({ fach: { t: 2, w: ['es'] } }), kid({ t: 9 })];
+  for (const m of [merge(a, b), merge(b, a), merge(none, b)]) assert.deepEqual(m.kids[0].fach.w, ['es']);
+});
+
 test('Spielrunden der Kinder: beide Geräte zählen, die weiter gespielte Fassung gilt, alte verlieren nur Einzelheiten', () => {
   const kid = (log, x) => ({ v: 1, kids: [{ id: 'a', name: 'A', liest: true, t: 1, done: {}, log, ...x }] });
   const round = (t, x) => ({ t, s: 'k1', d: 60, e: 1, r: [['ear', 'pas', 0]], ...x });

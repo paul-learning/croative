@@ -1,6 +1,6 @@
 # Kroatisch lernen
 
-Spielerischer Kroatischkurs auf Deutsch. Der Server braucht nur Docker, keine weiteren Pakete.
+Spielerischer Kroatisch- und Spanischkurs auf Deutsch. Der Server braucht nur Docker, keine weiteren Pakete.
 
 ## Einrichten (einmal per SSH)
 
@@ -55,6 +55,10 @@ docker compose exec croative node server/server.js user NAME
 
 Einen unbekannten Namen legt der Befehl als neuen Gast an.
 
+## Lerninhalte auswählen
+
+Neue Gäste suchen sich beim ersten Anmelden aus, was sie lernen möchten: Kroatisch, Spanisch oder beides, und ob Kinder mitlernen. Ändern lässt sich das jederzeit unter Einstellungen, „Lerninhalte“, auch für dein eigenes Konto. Mit zwei Sprachen erscheint oben ein Umschalter. Punkte, Serie, Herzen und Münzen gelten für beide zusammen, Lektionen und Wörter zählen je Sprache. Abwählen löscht nichts.
+
 ## Updaten (in der App)
 
 Einstellungen, Version, „Nach Updates suchen“, Passwort eingeben, „Jetzt aktualisieren“.
@@ -73,11 +77,11 @@ Unter Einstellungen, „Erinnerung und App“ stellst du eine Uhrzeit ein und er
 
 Oben links wechselst du zwischen deinem Konto und den Kindern. Angelegt werden sie unter Einstellungen, „Kinder“, mit Namen und der Angabe, ob sie schon lesen. Wer noch nicht liest, bekommt Spiele nur mit Bildern und Ton. Punkte, Serie, Herzen und Erinnerung gibt es dort nicht, und dein eigener Lernstand bleibt unberührt. Nach einem Neustart der App bist du wieder in deinem Konto.
 
-Kinder, die schon lesen, wählen auf ihrer Startseite zwischen Kroatisch, Englisch und Sachkunde. Bei Englisch üben sie beide Richtungen und schreiben die Wörter selbst. Eigene Wörter trägst du unter Einstellungen, „Kinder“ ein, eins pro Zeile (`window = Fenster`). Sie liegen nur im Lernstand, ohne Aufnahme spricht sie die Stimme des Geräts.
+Für jedes Kind kreuzt du seine Fächer an: Kroatisch, Spanisch, Englisch und Sachkunde. Ohne Lesen gibt es Kroatisch und Spanisch, dort wechselt das Kind über Fahnen statt über Wörter. Bei Englisch üben sie beide Richtungen und schreiben die Wörter selbst. Eigene Wörter trägst du unter Einstellungen, „Kinder“ ein, eins pro Zeile (`window = Fenster`). Sie liegen nur im Lernstand, ohne Aufnahme spricht sie die Stimme des Geräts.
 
 Was die Kinder gespielt haben, zeigt dir die „Lernübersicht“ im Bereich „Verwaltung“ der Einstellungen: Runden, Spielzeit, was auf Anhieb klappt und welche Wörter noch Übung brauchen. Unter „Noch üben“ stehen öfter falsche Wörter zuerst, und ein Wort verschwindet, sobald es zweimal nacheinander ohne Fehler klappt. Die Kinder selbst sehen davon nichts. Nach einem Update lädt die App auf allen Geräten von selbst neu, wenn man zu ihr zurückkehrt. Ergebnisse je Wort bleiben für die letzten 80 Runden je Kind gespeichert, Zeiten für die letzten 500. Neue Spielarten brauchen dafür einen Eintrag in `SKILLS` in `public/kids-report.js`.
 
-Neue Sets kommen in `public/kids-course.js`, englische in `public/kids-english.js`, Sachkunde in `public/kids-science.js`. Texte dort selbst schreiben, nicht aus Arbeitsblättern übernehmen: Die sind urheberrechtlich geschützt, und das Repo ist öffentlich. Danach wie beim Kurs Aufnahmen erzeugen und `node tools/ids.js` ausführen. Die Namen der Kinder liegen nur im Lernstand, nie im Repo.
+Neue Sets kommen in `public/kids-course.js`, englische in `public/kids-english.js`, spanische in `public/kids-spanish.js`, Sachkunde in `public/kids-science.js`. Texte dort selbst schreiben, nicht aus Arbeitsblättern übernehmen: Die sind urheberrechtlich geschützt, und das Repo ist öffentlich. Danach wie beim Kurs Aufnahmen erzeugen und `node tools/ids.js` ausführen. Die Namen der Kinder liegen nur im Lernstand, nie im Repo.
 
 ## Sicherung
 
@@ -99,7 +103,7 @@ Aus einem privaten Repo holst du Updates mit einem Deploy key, der nur lesen dar
 
 ## Neue Inhalte
 
-Der Kurs steht in `public/course.js`. Bestehende `id`s nie ändern, daran hängt der Fortschritt. Fehlende Aufnahmen erzeugt `tools/ton.py`, danach prüft `node tools/texte.js --pruefen`, ob alles da ist.
+Die Kurse stehen in `public/course.js` (Kroatisch) und `public/course-es.js` (Spanisch). Bestehende `id`s nie ändern, daran hängt der Fortschritt. Fehlende Aufnahmen erzeugt `tools/ton.py`, danach prüft `node tools/texte.js --pruefen`, ob alles da ist.
 
 Stimmen: Supertonic 3, Supertone Inc.
 
@@ -109,12 +113,12 @@ Danach `node tools/ids.js` ausführen und mit einchecken. Das merkt sich die neu
 
 | Datei | Aufgabe |
 | --- | --- |
-| `public/course.js`, `audio.js` | Kursinhalt und Startbytes der Aufnahmen |
+| `public/course.js`, `course-es.js`, `audio.js` | Kursinhalt und Startbytes der Aufnahmen |
 | `public/logic.js` | Spielregeln: Serie, Herzen, Wiederholungsplan, Belohnung |
 | `public/exercises.js` | Aufgaben bauen und Antworten bewerten |
 | `public/store.js` | Lernstand speichern und zwischen Geräten zusammenführen |
 | `public/app.js`, `art.js` | Bildschirm und Bedienung, Bilder |
-| `public/kids-course.js`, `kids-english.js`, `kids-science.js`, `kids-games.js` | Inhalte für die Kinder und Aufgaben daraus bauen |
+| `public/kids-course.js`, `kids-english.js`, `kids-science.js`, `kids-spanish.js`, `kids-games.js` | Inhalte für die Kinder und Aufgaben daraus bauen |
 | `public/kids.js`, `kids.css`, `kids-art.js` | Kinderbereich: Auswahl, Spiele, Aussehen, Bilder |
 | `public/kids-report.js` | Lernübersicht: Spielrunden der Kinder auswerten und anzeigen |
 | `public/updates.js`, `reminder.js`, `sw.js` | Einstellungen für Updates und Erinnerung, Anzeige der Erinnerung |

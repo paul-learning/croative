@@ -4,11 +4,12 @@ const assert = require('node:assert');
 const { current, known } = require('../tools/ids.js');
 const kurs = require('../tools/kurs.js');
 
-const { COURSE, Logic, createExercises } = kurs(
-  ['course.js', 'logic.js', 'exercises.js'],
-  ['COURSE', 'Logic', 'createExercises']
+const { COURSE, COURSE_ES, Logic, createExercises } = kurs(
+  ['course.js', 'course-es.js', 'logic.js', 'exercises.js'],
+  ['COURSE', 'COURSE_ES', 'Logic', 'createExercises']
 );
-const { WORDS, build, judge, repeat } = createExercises(COURSE);
+const { judge } = createExercises(COURSE);
+const COURSES = Object.entries({ hr: COURSE, es: COURSE_ES });
 const TODAY = '2026-12-25';
 const blank = () => ({ days: {}, done: {}, srs: {}, badges: {}, frozen: {}, hearts: { n: 5, t: 0 }, opts: {} });
 
@@ -23,12 +24,13 @@ test('keine id und kein Wort ist verschwunden, denn daran hängt der Fortschritt
 });
 
 test('Auswahl: nie zwei gleiche Antworten', () => {
-  for (const l of COURSE.flatMap(u => u.lessons)) {
+  const units = COURSES.flatMap(([, x]) => x);
+  for (const l of units.flatMap(u => u.lessons)) {
     const german = l.w.map(w => w[1]);
     assert.equal(new Set(german).size, german.length, l.id);
     for (const [s, right, wrong] of l.g) assert.equal(new Set([right, ...wrong]).size, 3, s);
   }
-  for (const [q, right, wrong] of COURSE.flatMap(u => u.d.q)) assert.equal(new Set([right, ...wrong]).size, 3, q);
+  for (const [q, right, wrong] of units.flatMap(u => u.d.q)) assert.equal(new Set([right, ...wrong]).size, 3, q);
 });
 
 // Die Antwort, die ein Mensch geben würde, der alles weiß
@@ -37,7 +39,7 @@ function solve(s) {
   if (s.t !== 'bank') return s.a;
   const free = s.tiles.map((t, i) => [t, i]);
   return s.ok[0]
-    .replace(/[.,!?]/g, '')
+    .replace(/[.,!?¿¡]/g, '')
     .split(' ')
     .map(
       w =>
@@ -47,7 +49,7 @@ function solve(s) {
         )[0][1]
     );
 }
-function checkRound(steps, what) {
+function checkRound({ judge, repeat }, steps, what) {
   assert.ok(steps.length >= 5, what);
   for (const s of steps.flatMap(s => [s, repeat(s)])) {
     const info = `${what}: ${JSON.stringify(s)}`;
@@ -59,25 +61,28 @@ function checkRound(steps, what) {
   }
 }
 
-test('jede Runde des Kurses lässt sich bauen und lösen', () => {
-  const S = blank();
-  // Aufgaben werden ausgelost, deshalb mehrere Durchgänge
-  for (let round = 0; round < 20; round++) {
-    for (const u of COURSE) {
-      for (const l of u.lessons)
-        for (const stars of [0, 1, 2, 3]) {
-          S.done = { [l.id]: stars };
-          checkRound(build('l', u, l, S, TODAY), `${l.id} mit ${stars} Sternen`);
-        }
-      checkRound(build('d', u, null, S, TODAY), u.d.id);
-      checkRound(build('p', u, null, S, TODAY), u.id + 'p');
+for (const [lang, units] of COURSES)
+  test(`jede Runde des Kurses lässt sich bauen und lösen (${lang})`, () => {
+    const ex = createExercises(units, lang),
+      { WORDS, build } = ex;
+    const S = blank();
+    // Aufgaben werden ausgelost, deshalb mehrere Durchgänge
+    for (let round = 0; round < 20; round++) {
+      for (const u of units) {
+        for (const l of u.lessons)
+          for (const stars of [0, 1, 2, 3]) {
+            S.done = { [l.id]: stars };
+            checkRound(ex, build('l', u, l, S, TODAY), `${l.id} mit ${stars} Sternen`);
+          }
+        checkRound(ex, build('d', u, null, S, TODAY), u.d.id);
+        checkRound(ex, build('p', u, null, S, TODAY), u.id + 'p');
+      }
+      S.done = { [units[0].lessons[0].id]: 1 };
+      S.srs = Object.fromEntries(Object.keys(WORDS).map((w, i) => [Logic.keyOf(lang, w), [i % 6, TODAY, 1]]));
+      S.srs['gibt es nicht mehr'] = [1, TODAY, 1];
+      for (const kind of ['r', 'o']) checkRound(ex, build(kind, null, null, S, TODAY), 'Wiederholung ' + kind);
     }
-    S.done = { u1l1: 1 };
-    S.srs = Object.fromEntries(Object.keys(WORDS).map((w, i) => [w, [i % 6, TODAY, 1]]));
-    S.srs['gibt es nicht mehr'] = [1, TODAY, 1];
-    for (const kind of ['r', 'o']) checkRound(build(kind, null, null, S, TODAY), 'Wiederholung ' + kind);
-  }
-});
+  });
 
 test('Schreiben: Groß- und Kleinschreibung egal, fehlende Häkchen mit Hinweis, falsch bleibt falsch', () => {
   const s = { t: 'type', ok: ['laku noć'] };
@@ -88,6 +93,19 @@ test('Schreiben: Groß- und Kleinschreibung egal, fehlende Häkchen mit Hinweis,
   assert.equal(judge(s, 'dobar dan').ok, false);
 });
 
+test('Spanisch: Akzente mit Hinweis, umgedrehte Satzzeichen egal, jedes deutsche Wort nur einmal', () => {
+  const es = createExercises(COURSE_ES, 'es');
+  const almost = es.judge({ t: 'type', ok: ['adiós'] }, 'Adios');
+  assert.equal(almost.ok, true);
+  assert.match(almost.hint, /Akzente/);
+  assert.deepEqual(es.judge({ t: 'type', ok: ['cómo estás'] }, '¿Cómo estás?'), { ok: true, hint: '' });
+  const german = Object.values(es.WORDS).map(w => w.de);
+  assert.deepEqual(
+    german.filter((x, i) => german.indexOf(x) !== i),
+    []
+  );
+});
+
 test('Sätze: auch die anderen richtigen Übersetzungen zählen', () => {
   const s = { t: 'bank', tiles: ['Ja', 'sam', 'dobro'], ok: ['Dobro sam', 'Ja sam dobro'] };
   assert.equal(judge(s, [0, 1, 2]).ok, true);
@@ -95,14 +113,15 @@ test('Sätze: auch die anderen richtigen Übersetzungen zählen', () => {
   assert.equal(judge(s, [1, 2]).ok, false);
 });
 
-test('der Weg führt durch den ganzen Kurs bis zum Ende', () => {
-  const S = blank();
-  const seen = [];
-  for (let n; (n = Logic.nextNode(COURSE, S));) {
-    const id = n.o?.id || n.u.id + 'p';
-    assert.ok(!seen.includes(id), id);
-    seen.push(id);
-    S.done[id] = 1;
-  }
-  assert.equal(seen.length, COURSE.length * 6);
-});
+for (const [lang, units] of COURSES)
+  test(`der Weg führt durch den ganzen Kurs bis zum Ende (${lang})`, () => {
+    const S = blank();
+    const seen = [];
+    for (let n; (n = Logic.nextNode(units, S));) {
+      const id = n.o?.id || n.u.id + 'p';
+      assert.ok(!seen.includes(id), id);
+      seen.push(id);
+      S.done[id] = 1;
+    }
+    assert.equal(seen.length, units.length * 6);
+  });

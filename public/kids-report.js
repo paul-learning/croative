@@ -13,10 +13,10 @@ const createKidsReport = (KIDS, { esc, limit = 500, details = 80, render } = {})
     ['Wörter schreiben', ['spell', 'write']],
     ['Sätze bauen', ['sentence']]
   ];
-  const LANGS = { hr: 'Kroatisch', en: 'Englisch', sk: 'Sachkunde' };
+  const LANGS = KIDS.subjects;
   const skillOf = k => SKILLS.findIndex(([, kinds]) => kinds.includes(k));
   const skillName = (i, lang) => SKILLS[i][0].replace('§', LANGS[lang]);
-  const plain = t => t.replace(/^(en|de):/, '').trim();
+  const plain = t => t.replace(/^(en|es|de):/, '').trim();
 
   const setOf = id =>
     id === 'own' ? { id, title: 'Eigene Wörter', lang: 'en', liest: true } : KIDS.sets.find(s => s.id === id);
@@ -175,11 +175,13 @@ const createKidsReport = (KIDS, { esc, limit = 500, details = 80, render } = {})
       now = Date.now();
     if (!kids.length) return '<p>Noch kein Kind angelegt. Das geht in den Einstellungen unter „Kinder“.</p>';
     const kid = kids.find(k => k.id === kidId) || kids[0];
-    // Englisch und Sachkunde gibt es nur für Kinder, die lesen, oder wenn schon etwas davon gespielt wurde
-    const both = kid.liest || ['en', 'sk'].some(x => summary(kid, x, now).played.length > 0);
-    const shown = both ? lang || latest(kid) : 'hr';
+    // Die Fächer, die das Kind sieht, und was es früher schon gespielt hat
+    const langs = Object.keys(LANGS).filter(
+      x => KIDS.chosen(kid).includes(x) || summary(kid, x, now).played.length > 0
+    );
+    const shown = [lang, latest(kid)].find(x => langs.includes(x)) || langs[0];
     const r = summary(kid, shown, now);
-    const other = Object.keys(both ? LANGS : {})
+    const other = langs
       .filter(x => x !== shown)
       .map(x => [x, summary(kid, x, now).practise.length])
       .filter(([, n]) => n);
@@ -192,7 +194,15 @@ const createKidsReport = (KIDS, { esc, limit = 500, details = 80, render } = {})
             kid.id
           )
         : `<h2>${esc(kid.name)}</h2>`
-    }${both ? choice('rlang', Object.entries(LANGS), shown) : ''}`;
+    }${
+      langs.length > 1
+        ? choice(
+            'rlang',
+            langs.map(x => [x, LANGS[x]]),
+            shown
+          )
+        : ''
+    }`;
     if (!r.played.length) return `${head}<p class="empty">Hier hat ${esc(kid.name)} noch nichts gespielt.</p></div>`;
     const word = x =>
       `<li><b ${code}>${esc(x.w)}</b>${x.de ? ` ${esc(x.de)}` : ''}${x.skills ? `<small>${esc(x.skills.map(s => `${s.name}: ${s.wrong} von ${s.n} Mal falsch`).join(', '))}</small>` : ''}</li>`;

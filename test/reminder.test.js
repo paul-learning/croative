@@ -183,4 +183,9 @@ test('Text: Serie, fällige Wörter und schon geübt', async t => {
   assert.match(a.body, /^2 Wörter/);
   assert.match((await m({ days: { '2026-12-26': xp } })).title, /geschafft/);
   assert.match((await m({})).title, /Kroatisch/);
+  // Nur Wörter der gewählten Sprache zählen
+  const srs = { bok: [1, '2026-12-20', 1], 'es:hola': [1, '2026-12-20', 1], 'es:sí': [1, '2026-12-20', 1] };
+  const es = await m({ srs, opts: { courses: ['es'] } });
+  assert.match(es.title, /Spanisch/);
+  assert.match(es.body, /^2 Wörter/);
 });

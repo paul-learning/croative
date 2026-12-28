@@ -9,9 +9,10 @@ function answer({ wrong }) {
   const q = s => document.querySelector('#lesson ' + s);
   const all = s => [...document.querySelectorAll('#lesson ' + s)];
   const byText = (list, t) => list.find(b => !b.disabled && b.textContent === t);
-  const lessons = COURSE.flatMap(u => u.lessons);
+  const units = window.spanish ? COURSE_ES : COURSE;
+  const lessons = units.flatMap(u => u.lessons);
   const words = lessons.flatMap(l => l.w);
-  const lines = COURSE.flatMap(u => u.d.lines.map(l => [l[1], l[2]]));
+  const lines = units.flatMap(u => u.d.lines.map(l => [l[1], l[2]]));
   const sentences = [...lessons.flatMap(l => l.s), ...lines];
   const heard = q('#spk')?.dataset.say;
   const german = q('.ask')?.textContent;
@@ -37,7 +38,7 @@ function answer({ wrong }) {
   }
   if (q('.tiles')) {
     const s = find(sentences);
-    const tokens = (heard ? s[1] : s[0]).replace(/[.,!?]/g, '').split(' ');
+    const tokens = (heard ? s[1] : s[0]).replace(/[.,!?¿¡]/g, '').split(' ');
     for (const w of wrong ? tokens.slice(1) : tokens) byText(all('[data-tile]'), w).click();
     return (q('#next').click(), 'bausteine');
   }
@@ -46,7 +47,7 @@ function answer({ wrong }) {
     const hint = q('.hint').textContent;
     const shown = q('.ask').textContent.replace('\u00a0', '___');
     right = lessons.flatMap(l => l.g).find(g => g[0] === shown && g[3] === hint)[1];
-  } else if (q('#again')) right = COURSE.flatMap(u => u.d.q).find(x => x[0] === q('h2').textContent)[1];
+  } else if (q('#again')) right = units.flatMap(u => u.d.q).find(x => x[0] === q('h2').textContent)[1];
   else right = find(words)[heard ? 1 : 0];
   const options = all('[data-opt-i]');
   (wrong ? options.find(b => b.textContent !== right) : byText(options, right)).click();
@@ -87,6 +88,38 @@ test('erste Lektion fehlerfrei: Punkte, Serie und Speichern auf dem Server', asy
   await page.reload();
   await page.waitForSelector('#weiter');
   assert.match(await page.locator('#weiter').innerText(), /Wer bist du/);
+  assert.deepEqual(errors, []);
+});
+
+test('Spanisch dazuwählen: Lektion, Prüfung, Gespräch und Wiederholung, Kroatisch bleibt unberührt', async t => {
+  const { page, errors, saved } = await openApp(t);
+  await page.click('#go-mehr');
+  await page.click('#m-inhalte');
+  await page.check('#c-es');
+  await page.click('#nav-lernen');
+  await page.click('#to-es');
+  await page.evaluate(() => (window.spanish = true));
+  await page.click('#weiter');
+  await playRound(page, { mistakes: 1 });
+  await page.click('#fin');
+  let s = await saved(x => x.done.es1l1);
+  assert.ok(Object.keys(s.srs).length >= 8 && Object.keys(s.srs).every(w => w.startsWith('es:')));
+  await page.click('#n-es1p');
+  await playRound(page);
+  await page.click('#fin');
+  await page.click('#n-es1d');
+  await playRound(page);
+  await page.click('#fin');
+  await page.click('#nav-ueben');
+  await page.click('#r-start');
+  await playRound(page);
+  await page.click('#fin');
+  s = await saved(x => Object.values(x.days)[0]?.r);
+  assert.ok(s.done.es1p && s.done.es1d && !Object.keys(s.done).some(x => x.startsWith('u')));
+  await page.click('#to-hr');
+  await page.getByText('Nach deiner ersten Lektion').waitFor();
+  await page.click('#nav-erfolge');
+  await page.getByRole('heading', { level: 1, name: 'Turist', exact: true }).waitFor();
   assert.deepEqual(errors, []);
 });
 
@@ -165,6 +198,7 @@ test('alle Ansichten und Einstellungen öffnen sich ohne Fehler', async t => {
     await page.getByRole('heading', { level: 1, name: title }).waitFor();
   }
   for (const [id, text] of [
+    ['inhalte', 'Für dich'],
     ['kinder', 'Name des Kindes'],
     ['handy', 'Tägliche Erinnerung'],
     ['konto', 'Passwort ändern'],

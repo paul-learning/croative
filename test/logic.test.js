@@ -123,3 +123,22 @@ test('Wiederholen bringt ein Herz zurück', () => {
   Logic.reward(COURSE, S, round({ kind: 'r' }), T, MIN);
   assert.equal(S.hearts.n, 3);
 });
+
+test('Kurse: ohne Auswahl Kroatisch, sonst nur gewählte, unbekannte zählen nicht', () => {
+  assert.deepEqual(Logic.courses(state()), ['hr']);
+  assert.deepEqual(Logic.courses({}), ['hr']);
+  const both = state({ opts: { courses: ['es', 'xx', 'hr'], course: 'es' } });
+  assert.deepEqual(Logic.courses(both), ['hr', 'es']);
+  assert.equal(Logic.course(both), 'es');
+  assert.equal(Logic.course(state({ opts: { courses: ['es'], course: 'hr' } })), 'es');
+  for (const lang of Logic.COURSES) assert.equal(Logic.langOf(Logic.keyOf(lang, 'no')), lang);
+});
+
+test('Spanisch: eigene Wörter im Wiederholungsplan und eigenes Abzeichen am Ziel', () => {
+  const S = state();
+  Logic.reward(COURSE, S, round({ kind: 'p', lang: 'es' }), T, 0);
+  assert.deepEqual(Object.keys(S.srs), ['es:bok']);
+  Logic.reward(COURSE, S, round({ kind: 'p', u: 'b', lang: 'es' }), T, 0);
+  assert.ok(S.badges['sea-es'] && !S.badges.sea);
+  assert.equal(Logic.level(S, 'es').now[0], 'Turista');
+});

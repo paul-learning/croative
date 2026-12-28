@@ -7,6 +7,13 @@ async function signIn(page, name, password) {
   await page.fill('#n', name);
   await page.fill('#p', password);
   await page.click('button');
+  // Gäste wählen beim ersten Anmelden ihre Inhalte
+  await page.waitForSelector('#go-mehr, #choose');
+  if (await page.locator('#choose').count()) await choose(page, 'hr');
+}
+async function choose(page, ...ids) {
+  for (const id of ids) await page.check('#c-' + id);
+  await page.click('#choose');
   await page.waitForSelector('#go-mehr');
 }
 const message = (page, id, text) => page.locator(id).filter({ hasText: text }).waitFor();
@@ -45,6 +52,7 @@ test('Passwort ändern, Gast anlegen, als Gast anmelden, Gast entfernen', async 
   await menu(page, 'konto');
   await page.click('#logout');
   await signIn(page, 'luka', 'zweites-passwort');
+  await menu(page, 'konto');
   await page.getByText('Angemeldet als luka').waitFor();
   await page.waitForLoadState('networkidle');
   assert.equal(await page.locator('#pw').innerHTML(), '', 'Gäste ändern kein Passwort');
@@ -119,6 +127,7 @@ test('zweiter offener Tab gibt seinen Stand nicht an den Gast weiter', async t =
   await menu(other, 'lernen');
   await page.click('#logout');
   await signIn(page, 'luka', 'gast-passwort');
+  await menu(page, 'konto');
   await page.getByText('Angemeldet als luka').waitFor();
   await other.click('#goal-60'); // speichert, obwohl inzwischen der Gast angemeldet ist
   await menu(other, 'konto');
@@ -148,6 +157,7 @@ test('auch ein Tab, der den Server nie erreicht hat, gibt nichts an den Gast wei
   await menu(page, 'konto');
   await page.click('#logout');
   await signIn(page, 'luka', 'gast-passwort');
+  await menu(page, 'konto');
   await page.getByText('Angemeldet als luka').waitFor();
   await other.unroute('**/api/progress');
   await other.evaluate(() => window.dispatchEvent(new Event('online')));
@@ -167,4 +177,62 @@ test('Gastzugänge: nach einem Netzfehler geht es mit einem Tipp weiter', async 
   await page.unroute('**/api/guests');
   await again.click();
   await page.waitForSelector('#guest-name');
+});
+
+test('neuer Gast wählt beim ersten Anmelden seine Inhalte und ändert sie später', async t => {
+  const { page, errors } = await openApp(t);
+  assert.equal(await page.locator('.langs').count(), 0, 'ohne Auswahl bleibt alles wie bisher');
+  await menu(page, 'gaeste');
+  await page.fill('#guest-name', 'marta');
+  await page.fill('#guest-pw', 'gast-passwort');
+  await page.click('#guest-go');
+  await message(page, '#guest-msg', 'Angelegt');
+  await menu(page, 'konto');
+  await page.click('#logout');
+  await page.fill('#n', 'marta');
+  await page.fill('#p', 'gast-passwort');
+  await page.click('button');
+  await page.getByRole('heading', { name: 'Hallo, Marta!' }).waitFor();
+  assert.ok(await page.locator('#choose').isDisabled(), 'erst etwas auswählen');
+  await choose(page, 'es');
+  await page.getByText('¡Hola! Ich bin Pjega.').waitFor();
+  assert.match(await page.locator('#weiter').innerText(), /¡Hola!/);
+  assert.equal(await page.title(), 'Spanisch lernen');
+  const state = async () => (await page.evaluate(async () => (await fetch('/api/progress')).json())).state;
+  await page.waitForLoadState('networkidle');
+  assert.deepEqual((await state()).opts.courses, ['es']);
+
+  await page.reload();
+  await page.getByText('¡Hola! Ich bin Pjega.').waitFor(); // wird nicht noch einmal gefragt
+  await menu(page, 'inhalte');
+  assert.ok(await page.locator('#c-es').isDisabled(), 'eine Sprache bleibt immer an');
+  await page.check('#c-hr');
+  await page.click('#nav-lernen');
+  await page.click('#to-hr');
+  await page.getByText('Bok! Ich bin Pjega.').waitFor();
+  await page.click('#to-es');
+  await page.locator('#n-es1l1').waitFor();
+  // Von vorn beginnen löscht den Lernstand, nicht die Auswahl
+  await menu(page, 'konto');
+  await page.click('#reset');
+  await page.click('#reset');
+  await page.locator('#to-es').waitFor();
+  assert.deepEqual(errors, []);
+});
+
+test('Gast mit Kindern landet nach der Auswahl beim Anlegen der Kinder', async t => {
+  const { page } = await openApp(t);
+  await menu(page, 'gaeste');
+  await page.fill('#guest-name', 'marta');
+  await page.fill('#guest-pw', 'gast-passwort');
+  await page.click('#guest-go');
+  await message(page, '#guest-msg', 'Angelegt');
+  await menu(page, 'konto');
+  await page.click('#logout');
+  await page.fill('#n', 'marta');
+  await page.fill('#p', 'gast-passwort');
+  await page.click('button');
+  await page.waitForSelector('#choose');
+  await choose(page, 'hr', 'es', 'kids');
+  await page.waitForSelector('#kid-name');
 });

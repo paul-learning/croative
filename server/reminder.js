@@ -1,7 +1,7 @@
 // Tägliche Erinnerung über Web-Push, ohne Firebase-Konto und ohne Pakete.
 // Der Push enthält keinen Text. Den holt sich der Service Worker danach selbst hier vom Server.
 const crypto = require('node:crypto');
-const { practised, plusDays, streak, isDue } = require('../public/logic.js');
+const { practised, plusDays, streak, isDue, courses, course, langOf } = require('../public/logic.js');
 
 const HOSTS = [
   /^fcm\.googleapis\.com$/,
@@ -148,9 +148,14 @@ module.exports = db => {
       { day } = local(r?.tz || 'Europe/Berlin', new Date());
     if (practised(s, day)) return { title: 'Für heute geschafft. Bravo!', body: 'Morgen geht es weiter.' };
     const n = streak(s, day);
-    const due = Object.values(s.srs || {}).filter(x => isDue(x, day)).length;
+    // Nur Wörter der gewählten Sprachen
+    const mine = courses(s);
+    const due = Object.entries(s.srs || {}).filter(([w, x]) => mine.includes(langOf(w)) && isDue(x, day)).length;
     return {
-      title: n > 1 ? `Halte deine ${n}-Tage-Serie am Leben` : 'Zeit für ein bisschen Kroatisch',
+      title:
+        n > 1
+          ? `Halte deine ${n}-Tage-Serie am Leben`
+          : `Zeit für ein bisschen ${{ hr: 'Kroatisch', es: 'Spanisch' }[course(s)]}`,
       body:
         due > 1
           ? `${due} Wörter sind heute dran. Eine kurze Runde reicht.`

@@ -4,16 +4,16 @@ const assert = require('node:assert');
 const kurs = require('../tools/kurs.js');
 
 const { KIDS, KidsArt, createKidsGames } = kurs(
-  ['kids-course.js', 'kids-english.js', 'kids-science.js', 'kids-games.js', 'kids-art.js'],
+  ['kids-course.js', 'kids-english.js', 'kids-science.js', 'kids-spanish.js', 'kids-games.js', 'kids-art.js'],
   ['KIDS', 'KidsArt', 'createKidsGames']
 );
 const { build, spoken, letters, written, hint, wrongArticle } = createKidsGames(KIDS);
 
-test('je fünf kroatische Sets mit und ohne Lesen, neun englische, acht zu Sachkunde, jede Anleitung ist da', () => {
+test('jedes Fach hat seine Sets mit und ohne Lesen, jede Anleitung ist da', () => {
   const count = (liest, lang) => KIDS.sets.filter(s => s.liest === liest && s.lang === lang).length;
   assert.deepEqual(
-    [count(true), count(false), count(true, 'en'), count(false, 'en'), count(true, 'sk')],
-    [5, 5, 9, 0, 8]
+    [count(true), count(false), count(true, 'es'), count(false, 'es'), count(true, 'en'), count(true, 'sk')],
+    [5, 5, 6, 5, 9, 8]
   );
   for (const s of KIDS.sets) for (const [k] of s.spiele) assert.ok(KIDS.help[k][s.liest ? 1 : 0], `${s.id} ${k}`);
 });
@@ -64,7 +64,24 @@ test('lj, nj und dž sind ein Buchstabe', () => {
 });
 
 test('jeder gesprochene Text ist nur einmal und mit Sprache aufgeführt', () => {
-  for (const [t, lang] of spoken()) assert.ok(t && ['hr', 'de', 'en'].includes(lang), t);
+  for (const [t, lang] of spoken()) assert.ok(t && ['hr', 'de', 'en', 'es'].includes(lang), t);
+});
+
+test('Fächer: ohne Auswahl alles, was passt, sonst die gewählten, nie gar keins', () => {
+  const all = ['hr', 'es', 'en', 'sk'];
+  assert.deepEqual(KIDS.chosen({ liest: true }), all);
+  assert.deepEqual(KIDS.chosen({ liest: false }), ['hr', 'es']);
+  assert.deepEqual(KIDS.chosen({ liest: true, fach: { t: 1, w: ['sk', 'es'] } }), ['es', 'sk']);
+  assert.deepEqual(KIDS.chosen({ liest: false, fach: { t: 1, w: ['en', 'es'] } }), ['es']);
+  assert.deepEqual(KIDS.chosen({ liest: false, fach: { t: 1, w: ['en'] } }), ['hr', 'es']);
+});
+
+test('Spanisch: Frage mit Artikel, Schreiben ohne Akzente und mit richtigem Artikel', () => {
+  assert.equal(KIDS.question('es:vaca'), 'es:¿Dónde está la vaca?');
+  assert.equal(KIDS.question('es:mamá'), 'es:¿Dónde está mamá?');
+  for (const x of ['pájaro', 'pajaro', ' El Pájaro ']) assert.ok(written('es:pájaro', x), x);
+  for (const x of ['la pájaro', 'pajero', '']) assert.ok(!written('es:pájaro', x), x);
+  assert.equal(hint('es:plátano', 'platino').join(''), 'plát___');
 });
 
 test('Kleidungsstücke gibt es als Bild', () => {
