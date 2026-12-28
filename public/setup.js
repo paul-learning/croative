@@ -1,0 +1,114 @@
+// Einrichtung für neue Erwachsene in drei Schritten: eigene Inhalte, Kinder, Hinweis zu den Inhalten.
+// Alles lässt sich überspringen und später in den Einstellungen nachholen. Gespeichert wird erst am Ende.
+// app: { esc, dog, courses: { id: { name, text } }, name, render, done(Auswahl) } aus app.js
+const createSetup = ({ esc, dog, courses, name, render, done }) => {
+  const MAX = 6;
+  const fresh = () => ({ step: 1, courses: [], ohne: false, kids: [] });
+  let x = fresh(),
+    open = false; // von Hand geöffnet, nachdem jemand übersprungen hat
+
+  // Große Ankreuzkarte. attrs: Attribute des Feldes, zum Beispiel data-set="course"
+  const card = (attrs, on, title, text, type = 'checkbox') =>
+    `<label><input type="${type}" ${attrs} ${on ? 'checked' : ''}><span><b>${title}</b>${text}</span></label>`;
+  // Lernweise der Erwachsenen, auch auf der Seite „Lerninhalte“
+  const modes = (ohne, attr) =>
+    `<div class="picks">${card(`name="mode" id="mode-mit" ${attr}="mit"`, !ohne, 'Mit Lesen und Schreiben', 'Der ganze Kurs mit Lektionen, Punkten und Wiederholungen', 'radio')}${card(`name="mode" id="mode-ohne" ${attr}="ohne"`, ohne, 'Ohne Lesen', 'Nur Bilder und Ton: kurze Spiele mit ersten Wörtern, ohne Punkte', 'radio')}</div>`;
+  const NOTICE = `<p><b>Die Inhalte sind mit KI erstellt.</b> Das gilt für Texte, Übungen, Erklärungen und Stimmen. Niemand hat sie fachlich oder pädagogisch geprüft, es können also Fehler darin sein.</p><p><b>Die App unterstützt nur.</b> Sie ersetzt keinen Unterricht, kein Buch und kein Gespräch und sollte nicht die einzige Art zu lernen sein.</p><p><b>Begleite Kinder beim Üben,</b> auch wenn sie schon allein zurechtkommen.</p>`;
+
+  function child(k, i) {
+    const fits = Object.entries(KIDS.subjects).filter(([s]) => k.liest || KIDS.noText.includes(s));
+    const mine = KIDS.chosen({ liest: k.liest, fach: { w: k.fach } });
+    const radio = (liest, title) =>
+      `<label><input type="radio" name="reads-${i}" id="reads-${i}-${liest ? 'ja' : 'nein'}" data-set="reads" data-i="${i}" value="${liest ? 1 : ''}" ${k.liest === liest ? 'checked' : ''}>${title}</label>`;
+    return `<div class="k-row"><label class="k-name">Name<input id="setup-name-${i}" data-set="name" data-i="${i}" maxlength="20" autocomplete="off" placeholder="Kind ${i + 1}" value="${esc(k.name)}"></label><fieldset class="k-pick"><legend>Spiele</legend>${radio(false, 'Ohne Lesen')}${radio(true, 'Mit Lesen')}</fieldset><fieldset class="k-pick"><legend>Fächer</legend>${fits
+      .map(
+        ([s, title]) =>
+          `<label><input type="checkbox" id="fach-${i}-${s}" data-set="fach" data-i="${i}" value="${s}" ${mine.includes(s) ? 'checked' : ''} ${mine.length === 1 && mine[0] === s ? 'disabled' : ''}>${title}</label>`
+      )
+      .join('')}</fieldset></div>`;
+  }
+  const STEPS = {
+    1: () => `<div class="k-hi">${dog('yay')}<h1>Hallo, ${esc(name())}!</h1></div>
+      <h2>Was möchtest du lernen?</h2><div class="picks">${Object.entries(courses)
+        .map(([id, c]) => card(`id="c-${id}" data-set="course" value="${id}"`, x.courses.includes(id), c.name, c.text))
+        .join('')}</div>
+      <h2>Wie möchtest du lernen?</h2>${modes(x.ohne, 'data-set="mode" value')}
+      <button class="cta" id="setup-next" data-set="next" ${x.courses.length ? '' : 'disabled'}>Weiter</button>`,
+    2: () => `<h1>Lernen Kinder mit?</h1><p>Jedes Kind bekommt eigene Spiele ohne Punkte. Wie viele sind es?</p>
+      <div class="k-count" role="group" aria-label="Anzahl der Kinder">${Array.from({ length: MAX + 1 }, (_, n) => `<button id="kids-${n}" data-set="count" data-n="${n}" aria-pressed="${x.kids.length === n}">${n || 'Keins'}</button>`).join('')}</div>
+      ${x.kids.map(child).join('')}
+      <button class="cta" id="setup-next" data-set="next">Weiter</button>`,
+    3: () => `<h1>Gut zu wissen</h1><div class="notice">${NOTICE}</div><p>Sprachen, Lernweise und Kinder kannst du jederzeit in den Einstellungen unter „Lerninhalte“ ändern.</p>
+      <button class="cta" id="setup-done" data-set="done">Verstanden, los geht’s</button>`
+  };
+  const view = () =>
+    `<main class="page setup"><div class="in"><p class="note">Schritt ${x.step} von 3</p>${STEPS[x.step]()}<div class="setup-more">${x.step > 1 ? '<button class="plain" id="setup-back" data-set="back">Zurück</button>' : ''}${x.step < 3 ? '<button class="plain" id="setup-skip" data-set="skip">Überspringen, später einrichten</button>' : ''}</div><button class="setup-out" id="logout" data-logout>Abmelden</button></div></main>`;
+
+  function go(step) {
+    x.step = step;
+    render();
+    scrollTo(0, 0);
+  }
+  const DO = {
+    next: () => go(x.step + 1),
+    back: () => go(x.step - 1),
+    skip() {
+      if (x.step === 1) x.courses = [];
+      x.kids = [];
+      go(3);
+    },
+    count(b) {
+      const n = +b.dataset.n;
+      // Wer die Zahl kurz verkleinert, soll schon Eingetipptes nicht verlieren
+      const all = [...x.kids, ...(x.rest || [])];
+      while (all.length < n) all.push({ name: '', liest: false, fach: Object.keys(KIDS.subjects) });
+      x.kids = all.slice(0, n);
+      x.rest = all.slice(n);
+      render();
+      document.getElementById('kids-' + n).focus();
+    },
+    done() {
+      const result = {
+        courses: x.courses,
+        ohne: x.ohne,
+        kids: x.kids.map((k, i) => ({ ...k, name: k.name.trim() || `Kind ${i + 1}` }))
+      };
+      x = fresh();
+      open = false;
+      done(result);
+    }
+  };
+  document.addEventListener('click', e => {
+    const b = e.target.closest('button[data-set]');
+    if (b && !b.disabled) DO[b.dataset.set](b);
+  });
+  document.addEventListener('input', e => {
+    if (e.target.dataset?.set === 'name') x.kids[+e.target.dataset.i].name = e.target.value;
+  });
+  document.addEventListener('change', e => {
+    const el = e.target,
+      kind = el.dataset?.set,
+      k = x.kids[+el.dataset?.i];
+    const toggle = list => (el.checked ? [...list, el.value] : list.filter(y => y !== el.value));
+    if (kind === 'course') x.courses = toggle(x.courses);
+    else if (kind === 'mode') x.ohne = el.value === 'ohne';
+    else if (kind === 'reads') k.liest = !!el.value;
+    else if (kind === 'fach') k.fach = toggle(k.fach);
+    else return;
+    render();
+    document.getElementById(el.id)?.focus();
+  });
+  return {
+    view,
+    modes,
+    card,
+    NOTICE,
+    isOpen: () => open,
+    start() {
+      x = fresh();
+      open = true;
+      render();
+      scrollTo(0, 0);
+    }
+  };
+};

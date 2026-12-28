@@ -14,6 +14,8 @@ const PAGE = {
   KidsArt: 'readonly',
   createKidsGames: 'readonly',
   createKidsReport: 'readonly',
+  createOwnReport: 'readonly',
+  createSetup: 'readonly',
   createKids: 'readonly'
 };
 const DEFINES = '^(' + Object.keys(PAGE).join('|') + ')$';

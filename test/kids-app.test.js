@@ -362,7 +362,7 @@ test('Schreiben: erst Hilfe, dann vormachen, und am Ende kommt das Wort noch ein
   assert.equal(asked.at(-1), german);
 });
 
-test('Lernübersicht: Runden, Abbruch und Ergebnisse je Kind, nur für das erste Konto', async t => {
+test('Lernübersicht: Runden, Abbruch und Ergebnisse je Kind', async t => {
   const { page, errors, saved } = await openApp(t, { init: hurry });
   await addKid(page, '<b>Lea', true);
   await addKid(page, 'Tin', false);

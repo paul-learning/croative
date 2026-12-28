@@ -142,14 +142,21 @@ const Logic = (() => {
     const rest = QUESTS.slice();
     return [0, 1, 2].map(i => rest.splice((n * 7 + i * 3) % rest.length, 1)[0]);
   }
-  // [id, Name, Bedeutung, f, Name im Spanischkurs]. Die letzten beiden gibt es je Kurs, mit eigener id.
+  // [id, Name, Bedeutung, f, Name im Spanischkurs]. Die Abzeichen für Wörter, Gespräche und das Ziel gibt es je Kurs, mit eigener id.
   const BADGES = [
     ['first', 'Prvi korak', 'Erste Lektion geschafft', S => [Object.keys(S.done).length, 1], 'Primer paso'],
     ['s3', 'Tri dana', '3 Tage in Folge', (S, course, today) => [streak(S, today), 3], 'Tres días'],
     ['s7', 'Cijeli tjedan', '7 Tage in Folge', (S, course, today) => [streak(S, today), 7], 'Una semana'],
     ['s30', 'Cijeli mjesec', '30 Tage in Folge', (S, course, today) => [streak(S, today), 30], 'Un mes'],
-    ['w50', 'Pedeset riječi', '50 Wörter kennengelernt', S => [Object.keys(S.srs).length, 50], 'Cincuenta palabras'],
-    ['w150', 'Velika torba', '150 Wörter kennengelernt', S => [Object.keys(S.srs).length, 150], 'Bolsa llena'],
+    // je Kurs, siehe badges
+    [
+      'w50',
+      'Pedeset riječi',
+      '50 Wörter kennengelernt',
+      (S, course, today, words) => [words, 50],
+      'Cincuenta palabras'
+    ],
+    ['w150', 'Velika torba', '150 Wörter kennengelernt', (S, course, today, words) => [words, 150], 'Bolsa llena'],
     ['perf', 'Bez greške', '5 Runden ohne Fehler', S => [sum(S, 'p'), 5], 'Sin errores'],
     ['ear', 'Dobro uho', '100-mal mit dem Ohr gelöst', S => [sum(S, 'h'), 100], 'Buen oído']
   ];
@@ -157,7 +164,12 @@ const Logic = (() => {
     const id = x => (lang === 'hr' ? x : x + '-' + lang),
       n = course.length;
     return [
-      ...BADGES.map(([key, name, text, f, es]) => [key, lang === 'es' ? es : name, text, f]),
+      ...BADGES.map(([key, name, text, f, es]) => [
+        /^w\d/.test(key) ? id(key) : key,
+        lang === 'es' ? es : name,
+        text,
+        (S, c, today) => f(S, c, today, Object.keys(S.srs).filter(w => langOf(w) === lang).length)
+      ]),
       [id('dlg'), 'Mithörer', `Alle ${n} Gespräche verstanden`, S => [course.filter(u => S.done[u.d.id]).length, n]],
       [id('sea'), course.at(-1).city + '!', 'Am Ziel der Reise', S => [course.filter(u => unitDone(S, u)).length, n]]
     ];

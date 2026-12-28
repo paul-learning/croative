@@ -62,6 +62,11 @@ function latest({ time, tz }, now) {
   return late >= 0 ? { day, late } : { day: plusDays(day, -1), late: late + 1440 };
 }
 
+// Heute schon gelernt? Wer ohne Lesen lernt, sammelt keine Punkte, seine Runden stehen unter „ich-“ (siehe public/kids.js).
+const learned = (s, day, tz) =>
+  practised(s, day) ||
+  (s.kids || []).some(k => k?.id?.startsWith('ich-') && k.log?.some(x => x.e && local(tz, new Date(x.t)).day === day));
+
 module.exports = db => {
   // Das Schlüsselpaar entsteht beim ersten Start und bleibt in der Datenbank auf dem Server.
   let row = db.prepare('SELECT jwk FROM vapid').get();
@@ -122,7 +127,7 @@ module.exports = db => {
   async function remindDevice(d, now) {
     const { day, late } = latest(d, now);
     if (late > LATE || d.sent === day || d.skip === day || (retry.get(d.endpoint) || 0) > now.getTime()) return;
-    if (!practised(progress(d.user_id), day) && (await push(d)) === 'fehler')
+    if (!learned(progress(d.user_id), day, d.tz) && (await push(d)) === 'fehler')
       return void retry.set(d.endpoint, now.getTime() + 10 * 60e3);
     retry.delete(d.endpoint);
     db.prepare('UPDATE devices SET sent=? WHERE endpoint=?').run(day, d.endpoint);
@@ -146,7 +151,8 @@ module.exports = db => {
     const r = db.prepare('SELECT tz FROM devices WHERE user_id=? LIMIT 1').get(id),
       s = progress(id),
       { day } = local(r?.tz || 'Europe/Berlin', new Date());
-    if (practised(s, day)) return { title: 'Für heute geschafft. Bravo!', body: 'Morgen geht es weiter.' };
+    if (learned(s, day, r?.tz || 'Europe/Berlin'))
+      return { title: 'Für heute geschafft. Bravo!', body: 'Morgen geht es weiter.' };
     const n = streak(s, day);
     // Nur Wörter der gewählten Sprachen
     const mine = courses(s);

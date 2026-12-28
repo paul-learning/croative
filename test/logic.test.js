@@ -142,3 +142,13 @@ test('Spanisch: eigene Wörter im Wiederholungsplan und eigenes Abzeichen am Zie
   assert.ok(S.badges['sea-es'] && !S.badges.sea);
   assert.equal(Logic.level(S, 'es').now[0], 'Turista');
 });
+
+test('Abzeichen für 50 Wörter zählt je Sprache', () => {
+  const words = (n, p) => Object.fromEntries(Array.from({ length: n }, (_, i) => [p + 'w' + i, [1, T, 1]]));
+  const S = state({ srs: { ...words(49, ''), ...words(30, 'es:') } });
+  Logic.reward(COURSE, S, round({ kind: 'r' }), T, 0);
+  assert.ok(!S.badges.w50 && !S.badges['w50-es'], 'beide zusammen zählen nicht');
+  Object.assign(S.srs, words(50, 'es:'));
+  Logic.reward(COURSE, S, round({ kind: 'r', lang: 'es' }), T, 0);
+  assert.ok(S.badges['w50-es'] && !S.badges.w50);
+});

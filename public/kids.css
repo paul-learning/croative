@@ -2,12 +2,13 @@
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .who select{font:700 17px "Baloo 2",Figtree,sans-serif;color:var(--ink);background:var(--card);border:0;border-radius:22px;height:44px;padding:0 10px 0 14px;max-width:118px;text-overflow:ellipsis}
 #app>header{gap:12px;padding-inline:12px}
-#app>header:has(+.k-home){justify-content:flex-start}body:has(#kids:not([hidden])) #noaudio span{display:none}
+#app>header:has(+.k-home){justify-content:flex-start}#app>header:has(+.k-home) #go-mehr{margin-left:auto}body:has(#kids:not([hidden])) #noaudio span{display:none}
 /* Einstellungen */
 .k-row{border-bottom:2px solid var(--line);padding:12px 0}.k-row>b{font-size:18px;margin-right:10px}.k-row small{color:var(--mute);font-size:15px}.k-row .sw{border:0}
 #kid-form{margin-top:18px}#kid-form>label:first-child{font-weight:600}#kid-name{display:block;width:100%;height:50px;font:16px Figtree,sans-serif;padding:0 14px;margin:4px 0;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}#kid-form .plain{margin:12px 0}
 /* Startseite: Inseln im Meer */
 #app>.k-home{background:var(--sea);min-height:calc(100dvh - 58px);padding:10px 0 40px}
+#app>.k-home:has(+nav){padding-bottom:102px}
 .k-hello{display:flex;align-items:flex-end;gap:14px;color:#fff;margin-bottom:22px}.k-hello button{padding:0}.k-hello .dog{width:112px}.k-hello h1{margin-bottom:26px;font-size:36px;overflow-wrap:anywhere}
 .k-isles{display:grid;grid-template-columns:1fr 1fr;gap:26px 16px}
 .k-isles button{position:relative;min-height:138px;padding:14px 10px;background:#fdf3d3;color:#12303d;border-radius:46% 54% 50% 50%/56% 50% 50% 44%;box-shadow:0 9px 0 #e2c98b,0 9px 0 9px #ffffff30;display:grid;place-items:center;align-content:center}
@@ -91,7 +92,7 @@
 .k-flow{display:flex;justify-content:center;gap:8px}.k-flow i{width:22px;height:22px;border-radius:50% 50% 50% 4px;transform:rotate(135deg);background:var(--line)}.k-flow .on{background:var(--red)}
 .move{transform-box:view-box;animation:2.4s ease-in-out infinite alternate}.kreis{transform-origin:50% 60%;animation-name:kreis}.klapp{transform-origin:32% 50%;animation-name:klapp}.kipp{transform-origin:50% 90%;animation-name:kipp}
 @keyframes kreis{0%{transform:rotate(-40deg)}50%{transform:rotate(0) scaleY(.8)}100%{transform:rotate(40deg)}}@keyframes klapp{to{transform:rotate(80deg)}}@keyframes kipp{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}
-/* Lernübersicht in der Verwaltung */
+/* Lernübersicht */
 .r-pick{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.r-pick button{flex:1 1 40%;min-height:46px;padding:4px 14px;border:2px solid var(--line);border-radius:14px;font-weight:600;overflow-wrap:anywhere}.r-pick [aria-pressed=true]{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
 .r-sum{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0 12px}.r-sum div{background:var(--card);border-radius:16px;padding:14px 16px}.r-sum dt{font-weight:600;color:var(--mute)}.r-sum dd{margin:0}.r-sum dt+dd{font:700 24px/1.25 "Baloo 2",Figtree,sans-serif}
 #report h3{font:700 18px/1.3 "Baloo 2",Figtree,sans-serif;margin:16px 0 0}

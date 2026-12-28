@@ -125,3 +125,15 @@ for (const [lang, units] of COURSES)
     }
     assert.equal(seen.length, units.length * 6);
   });
+
+test('Spanisch: übliche andere Schreibweisen gelten', () => {
+  const es = createExercises(COURSE_ES, 'es');
+  const all = COURSE_ES.flatMap(u => u.lessons).flatMap(l => l.s);
+  for (const [first, other] of [
+    ['Yo soy Pablo.', 'Soy Pablo'],
+    ['No tengo gato.', 'No tengo un gato']
+  ]) {
+    const x = all.find(y => y[0] === first);
+    assert.ok(x?.[2].es.map(es.norm).includes(es.norm(other)), other);
+  }
+});

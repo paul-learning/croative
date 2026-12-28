@@ -48,8 +48,7 @@
     sub = '',
     open = null,
     armed = false, // „Von vorn beginnen“ wurde einmal angetippt
-    waiting = false, // Der Stand vom Server fehlt noch, bis dahin bleibt der Bildschirm leer
-    wish = {}; // Auswahl eines neuen Gastes, solange er noch nicht auf „Los geht’s“ getippt hat
+    waiting = false; // Der Stand vom Server fehlt noch, bis dahin bleibt der Bildschirm leer
   // Die Regeln aus logic.js für den Lernstand von jetzt
   const today = () => Logic.dayOf(new Date());
   const xp = () => Logic.totalXp(S);
@@ -132,6 +131,8 @@
 
   // ---------- Ansichten ----------
   const ownName = () => (Store.user ? Store.user[0].toUpperCase() + Store.user.slice(1) : 'Ich');
+  // Der Erwachsene lernt selbst ohne Lesen, mit denselben Spielen wie die Kinder
+  const alone = () => !!S.opts.ohne;
   const kids = createKids({
     esc,
     ic,
@@ -146,17 +147,41 @@
       history.replaceState(null, '', '#' + t);
       go(t);
     },
-    ownName
+    ownName,
+    courses: () => Logic.courses(S),
+    alone
   });
   const report = createKidsReport(KIDS, { esc, limit: Store.ROUNDS, details: Store.DETAILS, render: () => render() });
+  const own = createOwnReport(COURSES, { esc });
+  const setup = createSetup({
+    esc,
+    dog,
+    courses: COURSES,
+    name: ownName,
+    render: () => render(),
+    done({ courses, ohne, kids: children }) {
+      // Übersprungen: Es bleibt bei Kroatisch, und die Startseite erinnert daran
+      S.opts.setup = courses.length || children.length ? 'fertig' : 'spaeter';
+      if (courses.length) Object.assign(S.opts, { courses, ohne });
+      Store.save(S);
+      for (const k of children) kids.add(k.name, k.liest, k.fach);
+      if (location.hash.slice(1) === 'lernen') go('lernen');
+      else location.hash = 'lernen';
+    }
+  });
+  // Eigene Runden ohne Lesen, für die Auswertung mit den gewählten Sprachen
+  const mine = () => ({ ...kids.self(false), name: '', fach: { w: Logic.courses(S) } });
   const top = () =>
-    `<header>${kids.picker()}<b class="stat" title="Tage in Folge">${ic.flame}${streak()}</b>${S.opts.hearts ? `<b class="stat" title="Herzen">${ic.heart}${hearts()}</b>` : ''}<b class="stat" title="Münzen">${ic.coin}${S.coins}</b><button id="go-mehr" data-tab="mehr" aria-label="Einstellungen">${ic.gear}</button></header>`;
+    `<header>${kids.picker()}${alone() ? '' : stats()}<button id="go-mehr" data-tab="mehr" aria-label="Einstellungen">${ic.gear}</button></header>`;
+  const stats = () =>
+    `<b class="stat" title="Tage in Folge">${ic.flame}${streak()}</b>${S.opts.hearts ? `<b class="stat" title="Herzen">${ic.heart}${hearts()}</b>` : ''}<b class="stat" title="Münzen">${ic.coin}${S.coins}</b>`;
   const nav = () =>
     `<nav>${[
-      ['lernen', ic.map, 'Reise'],
+      ['lernen', ic.map, alone() ? 'Spielen' : 'Reise'],
       ['ueben', ic.loop, 'Üben'],
       ['erfolge', ic.cup, 'Erfolge']
     ]
+      .filter(([k]) => k !== 'ueben' || !alone())
       .map(
         ([k, i, t]) =>
           `<button id="nav-${k}" data-tab="${k}" ${tab === k ? 'aria-current="page"' : ''}>${i}${t}${k === 'ueben' && due().length ? `<em>${due().length}</em>` : ''}</button>`
@@ -240,6 +265,8 @@
     }</div></section>`;
     },
     erfolge() {
+      if (alone())
+        return `<section class="page"><div class="in" id="report"><h1>Deine Erfolge</h1>${report.body(mine(), true)}</div></section>`;
       const l = Logic.level(S, lang),
         d = S.days[today()] || {},
         wk = [6, 5, 4, 3, 2, 1, 0].map(n => plusDays(today(), -n)),
@@ -288,10 +315,10 @@
     {
       id: 'inhalte',
       title: 'Lerninhalte',
-      text: 'Sprachen und Fächer auswählen',
+      text: 'Sprachen, Lernweise und Fächer der Kinder',
       icon: ic.talk,
       view: () =>
-        `<h2>Für dich</h2><p>Dein Lernstand bleibt erhalten, auch wenn du eine Sprache abwählst.</p>${picks(Logic.courses(S))}<h2>Für Kinder</h2>${kids.subjects() || '<p>Kinder haben eigene Spiele und eigene Fächer: Kroatisch und Spanisch auch ganz ohne Lesen, dazu Englisch und Sachkunde.</p>'}<button class="plain" data-tab="mehr/kinder">Kinder anlegen und verwalten</button>`
+        `<h2>Für dich</h2><p>Dein Lernstand bleibt erhalten, auch wenn du eine Sprache abwählst.</p>${picks(Logic.courses(S))}<h3>So lernst du</h3>${setup.modes(alone(), 'data-mode')}<h2>Für Kinder</h2>${kids.subjects() || '<p>Kinder haben eigene Spiele und eigene Fächer: Kroatisch und Spanisch auch ganz ohne Lesen, dazu Englisch und Sachkunde.</p>'}<button class="plain" data-tab="mehr/kinder">Kinder anlegen und verwalten</button><h2>Gut zu wissen</h2><div class="notice">${setup.NOTICE}</div>`
     },
     {
       id: 'lernen',
@@ -331,10 +358,18 @@
     {
       id: 'uebersicht',
       title: 'Lernübersicht',
-      text: 'Was die Kinder spielen und wo es noch hakt',
+      text: 'Deine Erfolge und die deiner Kinder',
       icon: ic.cup,
-      admin: true,
-      view: () => report.view(S.kids)
+      view: () =>
+        report.view(
+          S.kids?.filter(k => !k.id.startsWith('ich-')),
+          {
+            id: 'ich',
+            name: 'Du',
+            view: () =>
+              `${alone() ? '' : own.view(S, today())}${alone() || mine().log ? `<h2>Spiele ohne Lesen</h2>${report.body(mine(), true)}` : ''}`
+          }
+        )
     },
     {
       id: 'gaeste',
@@ -354,42 +389,51 @@
     }
   ];
   const visible = m => (!m.admin || Store.admin) && !(m.server && window.claude);
-  // Sprachen zum Ankreuzen. Mit last bleibt mindestens eine an.
-  const picks = (on, last = on.length === 1) =>
+  // Sprachen zum Ankreuzen. Eine bleibt immer an.
+  const picks = on =>
     `<div class="picks">${Object.entries(COURSES)
-      .map(
-        ([id, c]) =>
-          `<label><input type="checkbox" id="c-${id}" data-pick="${id}" ${on.includes(id) ? 'checked' : ''} ${last && on.includes(id) ? 'disabled' : ''}><span><b>${c.name}</b>${c.text}</span></label>`
+      .map(([id, c]) =>
+        setup.card(
+          `id="c-${id}" data-pick="${id}" ${on.length === 1 && on[0] === id ? 'disabled' : ''}`,
+          on.includes(id),
+          c.name,
+          c.text
+        )
       )
       .join('')}</div>`;
-  // Neue Gäste stellen sich zuerst ihre Inhalte zusammen. Wer schon gelernt oder Kinder angelegt hat, wird nicht gefragt.
-  const asks = () => Store.user && !Store.admin && !S.opts.courses && !xp() && !S.kids?.length;
-  function welcome() {
-    const mine = Object.keys(COURSES).filter(id => wish[id]);
-    return `<main class="page"><div class="in"><div class="k-hi">${dog('yay')}<h1>Hallo, ${esc(ownName())}!</h1></div><h2>Was möchtest du lernen?</h2><p>Such dir aus, was du magst, gern auch beides. Ändern kannst du es jederzeit in den Einstellungen unter „Lerninhalte“.</p>${picks(mine, false)}<h2>Lernen Kinder mit?</h2><div class="picks"><label><input type="checkbox" id="c-kids" data-pick="kids" ${wish.kids ? 'checked' : ''}><span><b>Ja, auch Kinder</b>Eigene Spiele ohne Punkte, auf Wunsch ganz ohne Lesen. Du legst sie im nächsten Schritt an.</span></label></div><button class="cta" id="choose" data-choose ${mine.length ? '' : 'disabled'}>Los geht’s</button><button class="plain" id="logout" data-logout>Abmelden</button></div></main>`;
-  }
+  // Neue Gäste richten sich zuerst ein. Wer schon gelernt oder Kinder angelegt hat, wird nicht gefragt.
+  const untouched = () => !S.opts.courses && !xp() && !S.kids?.some(k => !k.id.startsWith('ich-'));
+  const asks = () => setup.isOpen() || (Store.user && !Store.admin && !S.opts.setup && untouched());
+  const later = () =>
+    S.opts.setup === 'spaeter' && untouched()
+      ? '<div class="modus"><span>Du hast die Einrichtung übersprungen.</span><button class="plain" id="setup-start" data-setup>Jetzt einrichten</button></div>'
+      : '';
   // Mit mehreren Sprachen wechselt man oben auf jeder Seite
   const switcher = () => {
     const mine = Logic.courses(S);
-    if (mine.length < 2 || tab === 'mehr') return '';
+    if (mine.length < 2 || tab === 'mehr' || alone()) return '';
     return `<div class="langs" role="group" aria-label="Sprache">${mine.map(id => `<button id="to-${id}" data-course="${id}" aria-pressed="${id === lang}">${COURSES[id].name}</button>`).join('')}</div>`;
   };
   function pickContent(id, on) {
-    if (asks()) wish[id] = on;
-    else {
-      const now = Logic.courses(S);
-      S.opts.courses = Logic.COURSES.filter(x => (x === id ? on : now.includes(x)));
-      Store.save(S);
-    }
+    const now = Logic.courses(S);
+    S.opts.courses = Logic.COURSES.filter(x => (x === id ? on : now.includes(x)));
+    Store.save(S);
     render();
     $('#c-' + id)?.focus();
   }
   function render() {
     if (waiting) return;
     useCourse();
-    if (asks()) return void (app.innerHTML = welcome());
+    if (asks()) return void (app.innerHTML = setup.view());
     if (kids.kid()) return void (app.innerHTML = kids.home());
-    app.innerHTML = top() + `<main>${switcher()}${V[tab]()}</main>` + nav();
+    if (alone() && tab === 'ueben') tab = 'lernen';
+    const page =
+      alone() && tab === 'lernen'
+        ? kids.board(
+            '<div class="modus"><span><b>Ohne Lesen</b>Nur Bilder und Ton</span><button class="plain" id="mode-off" data-mode-off>Mit Lesen lernen</button></div>'
+          )
+        : `<main>${switcher()}${tab === 'lernen' ? later() : ''}${V[tab]()}</main>`;
+    app.innerHTML = top() + page + nav();
     window.Updates?.draw();
     window.Install?.();
     window.Reminder?.draw();
@@ -651,12 +695,11 @@
       open = null;
       render();
       $('#to-' + d.course)?.focus();
-    } else if ('choose' in d) {
-      S.opts.courses = Logic.COURSES.filter(id => wish[id]);
+    } else if ('setup' in d) setup.start();
+    else if ('modeOff' in d) {
+      S.opts.ohne = false;
       Store.save(S);
-      const to = wish.kids ? 'mehr/kinder' : 'lernen';
-      if (location.hash.slice(1) === to) go(to);
-      else location.hash = to;
+      go('lernen');
     } else if (d.start) start(d.start, d.u, d.l);
     else if (d.tips) {
       open = open === d.tips ? null : d.tips;
@@ -682,9 +725,9 @@
         render();
       } else {
         const ep = (S.epoch || 0) + 1;
-        const { courses, course } = S.opts;
+        const { courses, course, ohne, setup } = S.opts;
         S = { ...Store.blank(), kids: S.kids }; // die Kinder behalten ihre Spiele
-        Object.assign(S.opts, courses && { courses, course }); // und du deine Auswahl
+        Object.assign(S.opts, JSON.parse(JSON.stringify({ courses, course, ohne, setup }))); // und du deine Auswahl
         S.epoch = ep;
         Store.save(S);
         location.hash = 'lernen';
@@ -744,6 +787,12 @@
   });
   document.addEventListener('change', e => {
     const k = e.target.dataset?.opt;
+    if (e.target.dataset?.mode) {
+      S.opts.ohne = e.target.dataset.mode === 'ohne';
+      Store.save(S);
+      render();
+      return void $('#' + e.target.id)?.focus();
+    }
     if (e.target.dataset?.pick) return pickContent(e.target.dataset.pick, e.target.checked);
     if (k) {
       S.opts[k] = e.target.checked;
@@ -817,7 +866,7 @@
         Store.keep(S);
         useFreezes();
         const typing = document.activeElement?.matches(
-          '#code,#upd-pw,#pw *,#gast *,#rem-time,#kid-name,#who,[data-kid-own]'
+          '#code,.setup input,#upd-pw,#pw *,#gast *,#rem-time,#kid-name,#who,[data-kid-own]'
         );
         if (sess || kids.busy() || typing) return;
         // Nach einem Update neu laden, sonst läuft auf einem zweiten Gerät tagelang die alte Version weiter

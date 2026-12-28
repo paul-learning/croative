@@ -23,7 +23,7 @@ const COURSE_ES = [
 {"id":"es1l2","title":"Wer bist du?",
  "w":[["yo","ich"],["tú","du"],["sí","ja"],["no","nein, nicht"],["quién","wer"],["me llamo","ich heiße"],["te llamas","du heißt"],["encantado","freut mich (sagt ein Mann)"],["encantada","freut mich (sagt eine Frau)"]],
  "s":[
-  ["Yo soy Pablo.","Ich bin Pablo."],
+  ["Yo soy Pablo.","Ich bin Pablo.",{"es":["Soy Pablo"]}],
   ["Me llamo Lucía.","Ich heiße Lucía."],
   ["¿Quién eres?","Wer bist du?"],
   ["¿Cómo te llamas?","Wie heißt du?"],
@@ -37,7 +37,7 @@ const COURSE_ES = [
  "s":[
   ["¿Cómo estás?","Wie geht es dir?"],
   ["Estoy bien, gracias.","Mir geht es gut, danke.",{"es":["Gracias, estoy bien"],"de":["Es geht mir gut, danke","Danke, mir geht es gut","Danke, es geht mir gut"]}],
-  ["¿Cómo está usted, señora García?","Wie geht es Ihnen, Frau García?",{"es":["Señora García, cómo está usted"],"de":["Frau García, wie geht es Ihnen"]}],
+  ["¿Cómo está usted, señora García?","Wie geht es Ihnen, Frau García?",{"es":["Señora García, cómo está usted","Cómo está, señora García","Señora García, cómo está"],"de":["Frau García, wie geht es Ihnen"]}],
   ["Estoy muy bien.","Mir geht es sehr gut.",{"de":["Es geht mir sehr gut"]}],
   ["Muy bien, ¿y tú?","Sehr gut, und dir?"]],
  "g":[
@@ -86,10 +86,10 @@ const COURSE_ES = [
 {"id":"es2l2","title":"Etwas zu essen",
  "w":[["pan","Brot"],["queso","Käse"],["jamón","Schinken"],["carne","Fleisch"],["pescado","Fisch"],["ensalada","Salat"],["fruta","Obst"],["patatas","Kartoffeln"],["me gusta","ich mag"]],
  "s":[
-  ["Me gusta el queso.","Ich mag Käse."],
-  ["No me gusta el pescado.","Ich mag keinen Fisch."],
+  ["Me gusta el queso.","Ich mag Käse.",{"es":["El queso me gusta"]}],
+  ["No me gusta el pescado.","Ich mag keinen Fisch.",{"es":["El pescado no me gusta"]}],
   ["Quiero pan con jamón.","Ich möchte Brot mit Schinken."],
-  ["¿Te gusta la carne?","Magst du Fleisch?"],
+  ["¿Te gusta la carne?","Magst du Fleisch?",{"es":["La carne te gusta"]}],
   ["La ensalada está muy buena.","Der Salat ist sehr gut."]],
  "g":[
   ["Me ___ el queso.","gusta",["gustan","gusto"],"Ich mag Käse."],
@@ -114,7 +114,7 @@ const COURSE_ES = [
   ["Son ocho euros.","Das macht acht Euro."],
   ["Una mesa para cuatro, por favor.","Einen Tisch für vier, bitte.",{"es":["Por favor, una mesa para cuatro"],"de":["Bitte einen Tisch für vier"]}],
   ["Quiero tres zumos.","Ich möchte drei Säfte."],
-  ["¿Cuánto cuesta el vino?","Wie viel kostet der Wein?"]],
+  ["¿Cuánto cuesta el vino?","Wie viel kostet der Wein?",{"es":["El vino cuánto cuesta"]}]],
  "g":[
   ["___ cafés, por favor.","Dos",["Un","Uno"],"Zwei Kaffee, bitte."],
   ["Son diez ___.","euros",["euro","café"],"Das macht zehn Euro."],
@@ -152,7 +152,7 @@ const COURSE_ES = [
  "s":[
   ["Tengo un hermano y una hermana.","Ich habe einen Bruder und eine Schwester.",{"es":["Tengo una hermana y un hermano"],"de":["Ich habe eine Schwester und einen Bruder"]}],
   ["¿Tienes un perro?","Hast du einen Hund?"],
-  ["No tengo gato.","Ich habe keine Katze."],
+  ["No tengo gato.","Ich habe keine Katze.",{"es":["No tengo un gato"]}],
   ["Mi amiga tiene dos niños.","Meine Freundin hat zwei Kinder."],
   ["Mi marido habla español.","Mein Mann spricht Spanisch."]],
  "g":[
@@ -212,13 +212,13 @@ const COURSE_ES = [
   ["¿___ una farmacia aquí?","Hay",["Está","Es"],"Gibt es hier eine Apotheke?"],
   ["¿Dónde está ___ estación?","la",["el","los"],"Wo ist der Bahnhof?"]]},
 {"id":"es4l2","title":"Nach dem Weg fragen",
- "w":[["a la derecha","rechts"],["a la izquierda","links"],["todo recto","geradeaus"],["primera","erste"],["segunda","zweite"],["al lado de","neben"],["plaza","Platz"],["mapa","Stadtplan"]],
+ "w":[["a la derecha","rechts"],["a la izquierda","links"],["todo recto","geradeaus"],["primera","erste"],["segunda","zweite"],["al lado de","neben"],["plaza","Platz"],["mapa","Landkarte"]],
  "s":[
-  ["La estación está a la derecha.","Der Bahnhof ist rechts."],
-  ["El hotel está a la izquierda.","Das Hotel ist links."],
+  ["La estación está a la derecha.","Der Bahnhof ist rechts.",{"es":["A la derecha está la estación","Está a la derecha la estación"],"de":["Rechts ist der Bahnhof"]}],
+  ["El hotel está a la izquierda.","Das Hotel ist links.",{"es":["A la izquierda está el hotel","Está a la izquierda el hotel"],"de":["Links ist das Hotel"]}],
   ["Todo recto y a la derecha.","Geradeaus und rechts."],
   ["Es la segunda calle a la izquierda.","Es ist die zweite Straße links."],
-  ["La farmacia está al lado del hotel.","Die Apotheke ist neben dem Hotel."]],
+  ["La farmacia está al lado del hotel.","Die Apotheke ist neben dem Hotel.",{"es":["Al lado del hotel está la farmacia"],"de":["Neben dem Hotel ist die Apotheke"]}]],
  "g":[
   ["Está a la ___.","izquierda",["derecha","recto"],"Es ist links."],
   ["La plaza está al lado ___ hotel.","del",["de","el"],"Der Platz ist neben dem Hotel."],
@@ -264,7 +264,7 @@ const COURSE_ES = [
 ["Wetter","Das Wetter „macht“ man: hace calor, hace frío, hace sol."]],
 "lessons":[
 {"id":"es5l1","title":"Auf dem Markt",
- "w":[["cuánto cuesta","wie viel kostet"],["caro","teuer"],["barato","billig"],["tienda","Laden"],["mercado","Markt"],["dinero","Geld"],["tarjeta","Kreditkarte"],["comprar","kaufen"],["bolsa","Tüte"]],
+ "w":[["cuánto cuesta","wie viel kostet"],["caro","teuer"],["barato","billig"],["tienda","Laden"],["mercado","Markt"],["dinero","Geld"],["tarjeta","Karte zum Bezahlen"],["comprar","kaufen"],["bolsa","Tüte"]],
  "s":[
   ["¿Cuánto cuesta esto?","Wie viel kostet das?",{"es":["Esto cuánto cuesta"]}],
   ["Es muy caro.","Das ist sehr teuer.",{"de":["Es ist sehr teuer"]}],
@@ -282,7 +282,7 @@ const COURSE_ES = [
   ["Busco zapatos negros.","Ich suche schwarze Schuhe."],
   ["La camisa blanca cuesta diez euros.","Das weiße Hemd kostet zehn Euro."],
   ["¿Tiene este pantalón en azul?","Haben Sie diese Hose in Blau?"],
-  ["Me gusta el color verde.","Ich mag die Farbe Grün."]],
+  ["Me gusta el color verde.","Ich mag die Farbe Grün.",{"es":["El color verde me gusta"]}]],
  "g":[
   ["Quiero una camisa ___.","roja",["rojo","rojos"],"Ich möchte ein rotes Hemd."],
   ["Los zapatos son ___.","negros",["negro","negras"],"Die Schuhe sind schwarz."],
@@ -306,7 +306,7 @@ const COURSE_ES = [
   ["Me gusta nadar en el mar.","Ich schwimme gern im Meer.",{"es":["Nadar en el mar me gusta"],"de":["Im Meer schwimme ich gern"]}],
   ["¿Te gusta bailar?","Tanzt du gern?"],
   ["Mañana hace sol.","Morgen scheint die Sonne.",{"es":["Hace sol mañana"],"de":["Die Sonne scheint morgen"]}],
-  ["No me gusta la lluvia.","Ich mag den Regen nicht."]],
+  ["No me gusta la lluvia.","Ich mag den Regen nicht.",{"es":["La lluvia no me gusta"]}]],
  "g":[
   ["Hoy ___ frío.","hace",["es","está"],"Heute ist es kalt."],
   ["Me ___ bailar.","gusta",["gustan","gusto"],"Ich tanze gern."],
