@@ -1,6 +1,6 @@
 // Eigene Lernerfolge für die Lernübersicht: Woche, Tagesziel und je Sprache Lektionen und Wörter.
 // COURSES: die Kurse aus app.js, jeder mit { name, units, known, entry, WORDS }
-const createOwnReport = (COURSES, { esc } = {}) => {
+const createOwnReport = (COURSES, { esc, time } = {}) => {
   const SOLID = 4; // ab dieser Stufe des Wiederholungsplans gilt ein Wort als sicher
 
   function summary(S, today) {
@@ -24,6 +24,7 @@ const createOwnReport = (COURSES, { esc } = {}) => {
       days: week.filter(x => x > 0).length,
       goal: week.filter(x => x >= S.opts.goal).length,
       xp: week.reduce((a, x) => a + x, 0),
+      today: { sec: S.days[today]?.sec || 0, xp: week[0] },
       total: Logic.totalXp(S),
       streak: Logic.streak(S, today),
       courses: courses.filter(c => mine.includes(c.id) || c.words[0])
@@ -34,7 +35,7 @@ const createOwnReport = (COURSES, { esc } = {}) => {
     `<div class="quest"><span>${title}<b>${have} von ${all}</b></span><span class="bar"><i style="width:${(have / all) * 100}%"></i></span></div>`;
   function view(S, today) {
     const r = summary(S, today);
-    return `<dl class="r-sum"><div><dt>Letzte 7 Tage</dt><dd>${r.days} von 7 Tagen</dd><dd>${r.xp} XP</dd></div><div><dt>Insgesamt</dt><dd>${r.total} XP</dd><dd>${r.streak === 1 ? '1 Tag' : `${r.streak} Tage`} in Folge</dd></div></dl>${line('Tagesziel geschafft', [r.goal, 7])}<p class="note">Dein Ziel sind ${S.opts.goal} XP am Tag. Ändern kannst du es unter „Lernen“.</p>${r.courses
+    return `<dl class="r-sum"><div><dt>Heute</dt><dd>${time(r.today.sec)}</dd><dd>${r.today.xp} XP</dd></div><div><dt>Letzte 7 Tage</dt><dd>${r.days} von 7 Tagen</dd><dd>${r.xp} XP</dd></div><div><dt>Insgesamt</dt><dd>${r.total} XP</dd><dd>${r.streak === 1 ? '1 Tag' : `${r.streak} Tage`} in Folge</dd></div></dl>${line('Tagesziel geschafft', [r.goal, 7])}<p class="note">Dein Ziel sind ${S.opts.goal} XP am Tag. Ändern kannst du es unter „Lernen“.</p>${r.courses
       .map(
         c =>
           `<h2>${c.name}</h2>${line('Lektionen', c.lessons)}${line('Etappen geschafft', c.units)}${line('Wörter kennengelernt', c.words)}${c.words[0] ? `<p>${c.solid} davon ${c.solid === 1 ? 'sitzt' : 'sitzen'} schon sicher.</p>` : ''}${

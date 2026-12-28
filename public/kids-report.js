@@ -49,6 +49,8 @@ const createKidsReport = (KIDS, { esc, limit = 500, details = 80, render } = {})
   function summary(kid, lang, now) {
     const log = (kid.log || []).filter(x => setOf(x.s) && langOf(setOf(x.s)) === lang);
     const week = log.filter(x => x.t > now - 7 * 864e5);
+    const start = new Date(now).setHours(0, 0, 0, 0); // heute seit Mitternacht
+    const today = log.filter(x => x.t >= start);
     const seconds = rounds => rounds.reduce((a, x) => a + x.d, 0);
     const rate = results => ({ n: results.length, ok: results.filter(r => !r[2]).length });
     const results = log.flatMap(x => x.r).filter(r => skillOf(r[0]) >= 0);
@@ -96,6 +98,7 @@ const createKidsReport = (KIDS, { esc, limit = 500, details = 80, render } = {})
     return {
       rounds: log.length,
       seconds: seconds(log),
+      today: { rounds: today.length, seconds: seconds(today) },
       week: { rounds: week.length, seconds: seconds(week) },
       since: kid.log?.[0]?.t,
       // Zu Ende gespielt, aber ohne Aufzeichnung: vor der Übersicht oder auf einem Gerät mit älterer App-Version
@@ -180,6 +183,7 @@ const createKidsReport = (KIDS, { esc, limit = 500, details = 80, render } = {})
     );
     const shown = [lang, latest(kid)].find(x => langs.includes(x)) || langs[0];
     const r = summary(kid, shown, now);
+    const all = langs.reduce((a, x) => a + summary(kid, x, now).today.seconds, 0);
     const other = langs
       .filter(x => x !== shown)
       .map(x => [x, summary(kid, x, now).practise.length])
@@ -200,7 +204,7 @@ const createKidsReport = (KIDS, { esc, limit = 500, details = 80, render } = {})
     return `${head}
     ${
       r.rounds
-        ? `<dl class="r-sum"><div><dt>Letzte 7 Tage</dt><dd>${time(r.week.seconds)}</dd><dd>${rounds(r.week.rounds)}</dd></div><div><dt>Insgesamt</dt><dd>${time(r.seconds)}</dd><dd>${rounds(r.rounds)}</dd></div></dl>`
+        ? `<dl class="r-sum"><div><dt>Heute</dt><dd>${time(r.today.seconds)}</dd><dd>${rounds(r.today.rounds)}${all > r.today.seconds ? `, in allen Fächern ${time(all)}` : ''}</dd></div><div><dt>Letzte 7 Tage</dt><dd>${time(r.week.seconds)}</dd><dd>${rounds(r.week.rounds)}</dd></div><div><dt>Insgesamt</dt><dd>${time(r.seconds)}</dd><dd>${rounds(r.rounds)}</dd></div></dl>`
         : ''
     }<p class="note">${
       r.since
@@ -251,5 +255,5 @@ const createKidsReport = (KIDS, { esc, limit = 500, details = 80, render } = {})
       else lang = d.rlang;
       render();
     });
-  return { summary, view, body, SKILLS };
+  return { summary, view, body, time, SKILLS };
 };

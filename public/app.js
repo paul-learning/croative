@@ -152,7 +152,7 @@
     alone
   });
   const report = createKidsReport(KIDS, { esc, limit: Store.ROUNDS, details: Store.DETAILS, render: () => render() });
-  const own = createOwnReport(COURSES, { esc });
+  const own = createOwnReport(COURSES, { esc, time: report.time });
   const setup = createSetup({
     esc,
     dog,
@@ -413,7 +413,7 @@
     const mine = Logic.courses(S);
     const more = tab === 'lernen' && mine.length < Logic.COURSES.length && !later();
     if ((mine.length < 2 && !more) || tab === 'mehr' || alone()) return '';
-    return `<div class="langs" role="group" aria-label="Sprache">${mine.map(id => `<button id="to-${id}" data-course="${id}" aria-pressed="${id === lang}">${COURSES[id].name}</button>`).join('')}${more ? '<button id="to-more" data-tab="mehr/inhalte">+ Sprache</button>' : ''}</div>`;
+    return `<div class="langs"><div role="group" aria-label="Sprache">${mine.map(id => `<button id="to-${id}" data-course="${id}" aria-pressed="${id === lang}">${COURSES[id].name}</button>`).join('')}</div>${more ? '<button id="to-more" data-tab="mehr/inhalte" aria-label="Sprache hinzufügen">+ Sprache</button>' : ''}</div>`;
   };
   function pickContent(id, on) {
     const now = Logic.courses(S);
@@ -451,6 +451,30 @@
   }
 
   // ---------- Ablauf ----------
+  // Lernzeit für die Lernübersicht, in Sekunden unter days[Tag].sec. Lange Pausen ohne Eingabe zählen höchstens eine Minute.
+  function tick() {
+    if (!sess?.at) return;
+    const now = Date.now();
+    sess.ms += Math.max(0, Math.min(now - sess.at, 60e3));
+    sess.at = now;
+  }
+  function bookTime(over = true) {
+    tick();
+    const sec = Math.round((sess?.ms || 0) / 1000);
+    if (sec) {
+      const d = (S.days[today()] ||= { xp: 0 });
+      d.sec = (d.sec || 0) + sec;
+      sess.ms = 0;
+      Store.save(S);
+    }
+    if (sess && over) sess.at = null; // die Schlussseite zählt nicht mehr
+  }
+  for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, tick);
+  document.addEventListener('visibilitychange', () => {
+    if (!sess?.at) return;
+    if (document.hidden) bookTime(false);
+    else sess.at = Date.now();
+  });
   function start(kind, uid, lid) {
     const u = course.units.find(x => x.id === uid),
       l = u?.lessons.find(x => x.id === lid);
@@ -476,7 +500,9 @@
       res: null,
       ans: [],
       seen: {},
-      show: false
+      show: false,
+      at: Date.now(), // letzte Eingabe
+      ms: 0 // Lernzeit, die noch nicht gutgeschrieben ist
     };
     (u ? [u.id] : [...new Set(steps.flatMap(s => AUDIO[Logic.keyOf(lang, s.hr)]?.[0] || []))]).forEach(p =>
       pack(p).catch(() => {})
@@ -525,10 +551,12 @@
         S.srs[Logic.keyOf(lang, h)] ||= [0, today(), 0];
       });
     if (sess.kind === 'l' && S.opts.hearts && hearts() < 1 && sess.i < sess.steps.length - 1) {
+      bookTime();
       sess.end = 'empty';
       return draw();
     }
     if (sess.kind === 'p' && sess.bad > 3) {
+      bookTime();
       sess.end = 'fail';
       return draw();
     }
@@ -544,6 +572,7 @@
     lesson.querySelector('main').scrollTop = 0;
   }
   function finish() {
+    bookTime();
     sess.sum = Logic.reward(course.units, S, sess, today(), Date.now());
     sess.end = 'win';
     Store.save(S);
@@ -552,6 +581,7 @@
   }
   function quit() {
     hush();
+    bookTime();
     sess = null;
     $('#noaudio').hidden = true;
     draw();

@@ -149,3 +149,17 @@ test('„Noch üben“ sagt immer, warum nichts dasteht', () => {
     /Keine aktuellen Ergebnisse/
   );
 });
+
+test('Heute zählt ab Mitternacht, dazu die Zeit in allen Fächern', () => {
+  const now = new Date(2026, 11, 28, 9).getTime(),
+    at = (h, s, d) => ({ t: new Date(2026, 11, 28, h).getTime(), s, d, e: 1, r: [] });
+  const k = kid([at(-1, 'g1', 600), at(8, 'g1', 120), at(8.5, 'e8', 180)]);
+  const r = summary(k, 'hr', now);
+  assert.deepEqual([r.today, r.week.seconds], [{ rounds: 1, seconds: 120 }, 720]);
+  assert.equal(summary(k, 'en', now).today.seconds, 180);
+  const fresh = kid([
+    { t: Date.now(), s: 'g1', d: 120, e: 1, r: [] },
+    { t: Date.now() + 1, s: 'e8', d: 180, e: 1, r: [] }
+  ]);
+  assert.match(text(fresh), /Heute 3 Min\. 1 Runde, in allen Fächern 5 Min\./);
+});
