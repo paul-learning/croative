@@ -93,10 +93,11 @@ test('erste Lektion fehlerfrei: Punkte, Serie und Speichern auf dem Server', asy
 
 test('Spanisch dazuwählen: Lektion, Prüfung, Gespräch und Wiederholung, Kroatisch bleibt unberührt', async t => {
   const { page, errors, saved } = await openApp(t);
-  await page.click('#go-mehr');
-  await page.click('#m-inhalte');
+  await page.click('#to-more');
   await page.check('#c-es');
   await page.click('#nav-lernen');
+  await page.locator('#to-es').waitFor();
+  assert.deepEqual(await page.locator('.langs button').allInnerTexts(), ['Kroatisch', 'Spanisch']);
   await page.click('#to-es');
   await page.evaluate(() => (window.spanish = true));
   await page.click('#weiter');
@@ -121,6 +122,42 @@ test('Spanisch dazuwählen: Lektion, Prüfung, Gespräch und Wiederholung, Kroat
   await page.click('#nav-erfolge');
   await page.getByRole('heading', { level: 1, name: 'Turist', exact: true }).waitFor();
   assert.deepEqual(errors, []);
+});
+
+test('Lernzeit: zählt pro Tag, auch beim Abbrechen, lange Pausen nur eine Minute', async t => {
+  const { page, saved } = await openApp(t);
+  const wait = s =>
+    page.evaluate(s => {
+      const now = Date.now;
+      Date.now = () => now() + s * 1000;
+    }, s);
+  const sec = s => Object.values(s.days)[0]?.sec || 0;
+  await page.click('#weiter');
+  await wait(40);
+  await page.click('#quit');
+  const first = sec(await saved(s => sec(s) >= 40));
+  assert.ok(first < 60, String(first));
+  await page.click('#weiter');
+  await wait(50 * 60);
+  await page.click('#quit');
+  const both = sec(await saved(s => sec(s) > first));
+  assert.ok(both - first >= 60 && both - first < 80, String(both));
+  await page.click('#go-mehr');
+  await page.click('#m-uebersicht');
+  assert.match(await page.locator('.r-sum div').first().innerText(), /Heute\s+2 Min\.\s+0 XP/);
+});
+
+test('Lernzeit speichern macht den Stand dieses Geräts nicht neuer', async t => {
+  const { page, saved, otherDevice } = await openApp(t);
+  const s = await saved(() => true);
+  await page.click('#weiter');
+  await otherDevice({ ...s, updated: Date.now(), coins: 100 });
+  await page.evaluate(() => {
+    const now = Date.now;
+    Date.now = () => now() + 40e3;
+  });
+  await page.click('#quit');
+  assert.equal((await saved(x => Object.values(x.days)[0]?.sec)).coins, 100);
 });
 
 test('Fehler kosten Herzen und die Aufgabe kommt noch einmal', async t => {

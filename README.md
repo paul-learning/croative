@@ -59,15 +59,17 @@ Einen unbekannten Namen legt der Befehl als neuen Gast an.
 
 Du legst für jeden Erwachsenen einen Gastzugang an. Beim ersten Anmelden führt die App in drei kurzen Schritten durch die Einrichtung:
 
-1. Was möchtest du lernen (Kroatisch, Spanisch oder beides), mit oder ohne Lesen?
-2. Wie viele Kinder lernen mit? Für jedes Kind Name, Spiele mit oder ohne Lesen und die Fächer.
+1. Was möchtest du lernen (Kroatisch, Spanisch oder beides), mit oder ohne Lesen? Oder nichts, wenn in dem Konto nur Kinder lernen.
+2. Wie viele Kinder lernen mit? Für jedes Kind ein Name (ein Spitzname reicht), Spiele mit oder ohne Lesen und die Fächer.
 3. Ein Hinweis: Die Inhalte sind mit KI erstellt und nicht fachlich oder pädagogisch geprüft. Die App unterstützt nur, und Kinder sollten begleitet werden.
 
 Schritt 1 und 2 lassen sich einzeln überspringen. Wer beide überspringt, lernt erst einmal Kroatisch und sieht auf der Startseite den Knopf „Jetzt einrichten“. Ändern lässt sich alles jederzeit unter Einstellungen, „Lerninhalte“, auch für dein eigenes Konto. Dort steht auch der Hinweis.
 
 Erwachsene, die ohne Lesen lernen, spielen die Spiele der jüngeren Kinder nur mit Bildern und Ton. Oben steht dann deutlich „Ohne Lesen“, daneben geht es mit einem Tipp zurück zum ganzen Kurs. Punkte und Serie gibt es dabei nicht, die Runden zählen aber für die Lernübersicht und die Erinnerung bleibt an dem Tag still.
 
-Mit zwei Sprachen erscheint oben ein Umschalter. Punkte, Serie, Herzen und Münzen gelten für beide zusammen, Lektionen und Wörter zählen je Sprache. Abwählen löscht nichts.
+In einem Konto nur für Kinder fragt die Startseite, wer heute lernt, und die Erinnerung bleibt still, sobald ein Kind an dem Tag gespielt hat. Eine eigene Reise lässt sich jederzeit dazuwählen.
+
+Mehrere Sprachen gehen gleichzeitig: Oben wechselst du zwischen den Reisen, „+ Sprache“ auf der Startseite wählt eine dazu. Punkte, Serie, Herzen und Münzen gelten für alle zusammen, Lektionen und Wörter zählen je Sprache. Abwählen löscht nichts.
 
 ## Updaten (in der App)
 
@@ -89,7 +91,7 @@ Oben links wechselst du zwischen deinem Konto und den Kindern. Angelegt werden s
 
 Für jedes Kind kreuzt du seine Fächer an: Kroatisch, Spanisch, Englisch und Sachkunde. Ohne Lesen gibt es Kroatisch, Spanisch und Englisch, dort wechselt das Kind über Fahnen statt über Wörter. Wer schon liest, übt bei Englisch beide Richtungen und schreibt die Wörter selbst. Eigene Wörter trägst du unter Einstellungen, „Kinder“ ein, eins pro Zeile (`window = Fenster`). Sie liegen nur im Lernstand, ohne Aufnahme spricht sie die Stimme des Geräts.
 
-Was die Kinder gespielt haben, zeigt die „Lernübersicht“ in den Einstellungen: Runden, Spielzeit, was auf Anhieb klappt und welche Wörter noch Übung brauchen. Unter „Noch üben“ stehen öfter falsche Wörter zuerst, und ein Wort verschwindet, sobald es zweimal nacheinander ohne Fehler klappt. Unter „Du“ stehen deine eigenen Erfolge: Woche, Tagesziel, Lektionen und Wörter je Sprache. Jeder Erwachsene sieht nur sich und die eigenen Kinder. In der Ansicht der Kinder erscheint davon nichts. Nach einem Update lädt die App auf allen Geräten von selbst neu, wenn man zu ihr zurückkehrt. Ergebnisse je Wort bleiben für die letzten 80 Runden je Kind gespeichert, Zeiten für die letzten 500. Neue Spielarten brauchen dafür einen Eintrag in `SKILLS` in `public/kids-report.js`.
+Was die Kinder gespielt haben, zeigt die „Lernübersicht“ in den Einstellungen: Runden, Spielzeit heute, in den letzten 7 Tagen und insgesamt, was auf Anhieb klappt und welche Wörter noch Übung brauchen. Unter „Noch üben“ stehen öfter falsche Wörter zuerst, und ein Wort verschwindet, sobald es zweimal nacheinander ohne Fehler klappt. Unter „Du“ stehen deine eigenen Erfolge: Lernzeit von heute, Woche, Tagesziel, Lektionen und Wörter je Sprache. Jeder Erwachsene sieht nur sich und die eigenen Kinder. In der Ansicht der Kinder erscheint davon nichts. Nach einem Update lädt die App auf allen Geräten von selbst neu, wenn man zu ihr zurückkehrt. Ergebnisse je Wort bleiben für die letzten 80 Runden je Kind gespeichert, Zeiten für die letzten 500. Neue Spielarten brauchen dafür einen Eintrag in `SKILLS` in `public/kids-report.js`.
 
 Neue Sets kommen in `public/kids-course.js`, englische in `public/kids-english.js`, spanische in `public/kids-spanish.js`, Sachkunde in `public/kids-science.js`. Texte dort selbst schreiben, nicht aus Arbeitsblättern übernehmen: Die sind urheberrechtlich geschützt, und das Repo ist öffentlich. Danach wie beim Kurs Aufnahmen erzeugen und `node tools/ids.js` ausführen. Die Namen der Kinder liegen nur im Lernstand, nie im Repo.
 

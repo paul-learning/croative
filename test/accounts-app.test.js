@@ -178,7 +178,7 @@ test('Gastzugänge: nach einem Netzfehler geht es mit einem Tipp weiter', async 
 async function newGuest(t) {
   const app = await openApp(t);
   const { page } = app;
-  assert.equal(await page.locator('.langs').count(), 0, 'ohne Auswahl bleibt alles wie bisher');
+  assert.deepEqual(await page.locator('.langs button').allInnerTexts(), ['Kroatisch', '+ Sprache']);
   await menu(page, 'kinder');
   await page.fill('#kid-name', 'Mia');
   await page.click('#kid-form button');
@@ -362,4 +362,58 @@ test('Lernstand übernehmen bringt eigene Runden ohne Lesen mit', async t => {
     s.kids.map(k => [k.id, k.done]),
     [['ich-0', { k1: 3 }]]
   );
+});
+
+test('Konto nur für Kinder: keine eigene Reise, Kind auswählen, später selbst mitlernen', async t => {
+  const { page, errors, state } = await newGuest(t);
+  await page.check('#c-hr');
+  await page.check('#c-keine');
+  assert.equal(await page.locator('#c-hr').isChecked(), false);
+  assert.equal(await page.locator('#mode-ohne').count(), 0);
+  await page.click('#setup-next');
+  assert.ok(await page.locator('#kids-0').isDisabled(), 'ein Kind gehört dazu');
+  await page.fill('#setup-name-0', 'Tin');
+  await page.click('#setup-next');
+  await page.click('#setup-done');
+  await page.getByRole('heading', { name: 'Wer lernt heute?' }).waitFor();
+  assert.deepEqual(await page.locator('nav button').allInnerTexts(), ['Kinder', 'Erfolge']);
+  assert.equal(await page.locator('header .stat, .langs').count(), 0);
+  await state(s => s.opts.nurKinder && s.kids.length === 1);
+  await page.click('#nav-erfolge');
+  await page.getByText('Hier hat Tin noch nichts gespielt.').waitFor();
+  await menu(page, 'uebersicht');
+  assert.equal(await page.locator('[data-rkid]').count(), 0, 'kein „Du“');
+  await page.click('#nav-lernen');
+  await page.click('.k-open');
+  await page.getByRole('heading', { name: 'Bok, Tin!' }).waitFor();
+  await page.selectOption('#who', { label: 'Marta' });
+  await page.click('#hub-inhalte');
+  await page.check('#c-es');
+  await page.click('#nav-lernen');
+  await page.getByText('¡Hola! Ich bin Pjega.').waitFor();
+  const { opts } = await state(s => !s.opts.nurKinder);
+  assert.deepEqual([opts.nurKinder, opts.courses], [false, ['es']]);
+  assert.deepEqual(errors, []);
+});
+
+test('„nur Kinder“ angekreuzt und doch übersprungen legt kein Kind an', async t => {
+  const { page, state } = await newGuest(t);
+  await page.check('#c-keine');
+  await page.click('#setup-next');
+  await page.getByText('Ein Spitzname reicht.').waitFor();
+  await page.click('#setup-back');
+  await page.click('#setup-skip');
+  assert.equal(await page.locator('#setup-name-0').count(), 0);
+  assert.ok(await page.locator('#kids-0').isEnabled());
+  await page.click('#setup-next');
+  await page.click('#setup-done');
+  await page.locator('#setup-start').waitFor();
+  const s = await state(x => x.opts.setup);
+  assert.deepEqual([s.kids, s.opts.nurKinder, s.opts.setup], [[], false, 'spaeter']);
+  // Danach in den Einstellungen gewählt: Der Hinweis auf die Einrichtung verschwindet
+  await menu(page, 'inhalte');
+  await page.check('#c-keine');
+  await page.click('#nav-lernen');
+  await page.locator('#hub-kinder').waitFor();
+  assert.equal(await page.locator('#setup-start').count(), 0);
 });
