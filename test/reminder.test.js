@@ -195,6 +195,14 @@ test('Text: Serie, fällige Wörter und schon geübt', async t => {
   assert.match(a.body, /^2 Wörter/);
   assert.match((await m({ days: { '2026-12-26': xp } })).title, /geschafft/);
   assert.match((await m({})).title, /Kroatisch/);
+  // Ohne Lesen gibt es weder Serie noch Wiederholungen
+  const alone = await m({
+    days: { '2026-12-24': xp, '2026-12-25': xp },
+    srs: { bok: [1, '2026-12-20', 1], dan: [1, '2026-12-20', 1] },
+    opts: { ohne: true }
+  });
+  assert.match(alone.title, /Kroatisch/);
+  assert.match(alone.body, /Pjega/);
   // Nur Wörter der gewählten Sprache zählen
   const srs = { bok: [1, '2026-12-20', 1], 'es:hola': [1, '2026-12-20', 1], 'es:sí': [1, '2026-12-20', 1] };
   const es = await m({ srs, opts: { courses: ['es'] } });

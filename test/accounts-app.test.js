@@ -11,6 +11,7 @@ async function signIn(page, name, password) {
   await page.waitForSelector('#go-mehr, #setup-skip');
   if (await page.locator('#setup-skip').count()) {
     await page.click('#setup-skip');
+    await page.click('#setup-skip');
     await page.click('#setup-done');
     await page.waitForSelector('#go-mehr');
   }
@@ -267,10 +268,23 @@ test('Einrichtung: eigene Inhalte, Kinder mit Fächern, Hinweis, später ändern
 test('Einrichtung überspringen und später nachholen', async t => {
   const { page, errors, state } = await newGuest(t);
   await page.click('#setup-skip');
+  // Ein Kind nur mit Sachkunde, das doch noch nicht liest: Fächer bleiben wählbar
+  await page.click('#kids-1');
+  await page.fill('#setup-name-0', 'Tin');
+  await page.check('#reads-0-ja');
+  for (const x of ['hr', 'es', 'en']) await page.uncheck('#fach-0-' + x);
+  await page.check('#reads-0-nein');
+  await page.uncheck('#fach-0-hr');
+  await page.click('#setup-skip');
+  await page.click('#setup-back');
+  assert.equal(await page.inputValue('#setup-name-0'), 'Tin', 'Überspringen verwirft nichts, solange man zurück kann');
+  await page.click('#setup-skip');
   await page.getByText('Die Inhalte sind mit KI erstellt.').waitFor();
   await page.click('#setup-done');
   await page.getByText('Bok! Ich bin Pjega.').waitFor();
-  assert.equal((await state()).opts.setup, 'spaeter');
+  const skipped = await state();
+  assert.equal(skipped.opts.setup, 'spaeter');
+  assert.deepEqual(skipped.kids, []);
   await page.reload();
   await page.click('#setup-start');
   await page.check('#c-hr');
@@ -325,4 +339,19 @@ test('Erwachsene lernen ohne Lesen: deutlich zu sehen, mit eigener Auswertung un
   await page.click('#nav-lernen');
   await page.locator('.modus').waitFor();
   assert.deepEqual(errors, []);
+});
+
+test('Lernstand übernehmen bringt eigene Runden ohne Lesen mit', async t => {
+  const { page, saved } = await openApp(t);
+  const from = await saved(() => true);
+  const own = n => ({ id: 'ich-' + n, name: '', liest: false, t: 1, done: { k1: n }, log: [] });
+  await menu(page, 'konto');
+  await page.click('details summary');
+  await page.fill('#code', JSON.stringify({ ...from, epoch: 3, kids: [own(1), own(3)] }));
+  await page.click('[data-imp]');
+  const s = await saved(x => x.kids.length);
+  assert.deepEqual(
+    s.kids.map(k => [k.id, k.done]),
+    [['ich-0', { k1: 3 }]]
+  );
 });

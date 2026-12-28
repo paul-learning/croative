@@ -727,7 +727,7 @@
         const ep = (S.epoch || 0) + 1;
         const { courses, course, ohne, setup } = S.opts;
         S = { ...Store.blank(), kids: S.kids }; // die Kinder behalten ihre Spiele
-        Object.assign(S.opts, JSON.parse(JSON.stringify({ courses, course, ohne, setup }))); // und du deine Auswahl
+        Object.assign(S.opts, JSON.parse(JSON.stringify({ courses, course, ohne, setup: setup || 'fertig' }))); // und du deine Auswahl
         S.epoch = ep;
         Store.save(S);
         location.hash = 'lernen';
@@ -748,6 +748,10 @@
       try {
         const x = JSON.parse($('#code').value);
         if (x?.v !== 1 || typeof x.days !== 'object') throw 0;
+        // Eigene Runden ohne Lesen tragen die Nummer des Neuanfangs (siehe self in kids.js)
+        const own = 'ich-' + (x.epoch || 0);
+        x.kids = x.kids?.filter(k => !k?.id?.startsWith?.('ich-') || k.id === own);
+        for (const k of x.kids || []) if (k?.id === own) k.id = 'ich-' + (S.epoch || 0);
         x.epoch = S.epoch;
         const c = Math.max(+S.coins || 0, +x.coins || 0);
         S = Store.merge(S, x);
@@ -870,7 +874,7 @@
         );
         if (sess || kids.busy() || typing) return;
         // Nach einem Update neu laden, sonst läuft auf einem zweiten Gerät tagelang die alte Version weiter
-        if (Store.outdated && canReload()) return location.reload();
+        if (Store.outdated && !asks() && canReload()) return location.reload();
         render();
       }
     ).then(show);

@@ -153,10 +153,14 @@ module.exports = db => {
       { day } = local(r?.tz || 'Europe/Berlin', new Date());
     if (learned(s, day, r?.tz || 'Europe/Berlin'))
       return { title: 'Für heute geschafft. Bravo!', body: 'Morgen geht es weiter.' };
-    const n = streak(s, day);
+    // Ohne Lesen gibt es weder Serie noch Wiederholungen
+    const alone = s.opts?.ohne,
+      n = alone ? 0 : streak(s, day);
     // Nur Wörter der gewählten Sprachen
     const mine = courses(s);
-    const due = Object.entries(s.srs || {}).filter(([w, x]) => mine.includes(langOf(w)) && isDue(x, day)).length;
+    const due = Object.entries((!alone && s.srs) || {}).filter(
+      ([w, x]) => mine.includes(langOf(w)) && isDue(x, day)
+    ).length;
     return {
       title:
         n > 1

@@ -3,7 +3,7 @@
 // app: { esc, dog, courses: { id: { name, text } }, name, render, done(Auswahl) } aus app.js
 const createSetup = ({ esc, dog, courses, name, render, done }) => {
   const MAX = 6;
-  const fresh = () => ({ step: 1, courses: [], ohne: false, kids: [] });
+  const fresh = () => ({ step: 1, courses: [], ohne: false, kids: [], skipped: {} });
   let x = fresh(),
     open = false; // von Hand geöffnet, nachdem jemand übersprungen hat
 
@@ -20,7 +20,7 @@ const createSetup = ({ esc, dog, courses, name, render, done }) => {
     const mine = KIDS.chosen({ liest: k.liest, fach: { w: k.fach } });
     const radio = (liest, title) =>
       `<label><input type="radio" name="reads-${i}" id="reads-${i}-${liest ? 'ja' : 'nein'}" data-set="reads" data-i="${i}" value="${liest ? 1 : ''}" ${k.liest === liest ? 'checked' : ''}>${title}</label>`;
-    return `<div class="k-row"><label class="k-name">Name<input id="setup-name-${i}" data-set="name" data-i="${i}" maxlength="20" autocomplete="off" placeholder="Kind ${i + 1}" value="${esc(k.name)}"></label><fieldset class="k-pick"><legend>Spiele</legend>${radio(false, 'Ohne Lesen')}${radio(true, 'Mit Lesen')}</fieldset><fieldset class="k-pick"><legend>Fächer</legend>${fits
+    return `<div class="k-row" role="group" aria-label="Kind ${i + 1}"><label class="k-name">Name<input id="setup-name-${i}" data-set="name" data-i="${i}" maxlength="20" autocomplete="off" placeholder="Kind ${i + 1}" value="${esc(k.name)}"></label><fieldset class="k-pick"><legend>Spiele</legend>${radio(false, 'Ohne Lesen')}${radio(true, 'Mit Lesen')}</fieldset><fieldset class="k-pick"><legend>Fächer</legend>${fits
       .map(
         ([s, title]) =>
           `<label><input type="checkbox" id="fach-${i}-${s}" data-set="fach" data-i="${i}" value="${s}" ${mine.includes(s) ? 'checked' : ''} ${mine.length === 1 && mine[0] === s ? 'disabled' : ''}>${title}</label>`
@@ -28,17 +28,17 @@ const createSetup = ({ esc, dog, courses, name, render, done }) => {
       .join('')}</fieldset></div>`;
   }
   const STEPS = {
-    1: () => `<div class="k-hi">${dog('yay')}<h1>Hallo, ${esc(name())}!</h1></div>
+    1: () => `<div class="k-hi">${dog('yay')}<h1 tabindex="-1">Hallo, ${esc(name())}!</h1></div>
       <h2>Was möchtest du lernen?</h2><div class="picks">${Object.entries(courses)
         .map(([id, c]) => card(`id="c-${id}" data-set="course" value="${id}"`, x.courses.includes(id), c.name, c.text))
         .join('')}</div>
       <h2>Wie möchtest du lernen?</h2>${modes(x.ohne, 'data-set="mode" value')}
       <button class="cta" id="setup-next" data-set="next" ${x.courses.length ? '' : 'disabled'}>Weiter</button>`,
-    2: () => `<h1>Lernen Kinder mit?</h1><p>Jedes Kind bekommt eigene Spiele ohne Punkte. Wie viele sind es?</p>
+    2: () => `<h1 tabindex="-1">Lernen Kinder mit?</h1><p>Jedes Kind bekommt eigene Spiele ohne Punkte. Wie viele sind es?</p>
       <div class="k-count" role="group" aria-label="Anzahl der Kinder">${Array.from({ length: MAX + 1 }, (_, n) => `<button id="kids-${n}" data-set="count" data-n="${n}" aria-pressed="${x.kids.length === n}">${n || 'Keins'}</button>`).join('')}</div>
       ${x.kids.map(child).join('')}
       <button class="cta" id="setup-next" data-set="next">Weiter</button>`,
-    3: () => `<h1>Gut zu wissen</h1><div class="notice">${NOTICE}</div><p>Sprachen, Lernweise und Kinder kannst du jederzeit in den Einstellungen unter „Lerninhalte“ ändern.</p>
+    3: () => `<h1 tabindex="-1">Gut zu wissen</h1><div class="notice">${NOTICE}</div><p>Sprachen, Lernweise und Kinder kannst du jederzeit in den Einstellungen unter „Lerninhalte“ ändern.</p>
       <button class="cta" id="setup-done" data-set="done">Verstanden, los geht’s</button>`
   };
   const view = () =>
@@ -47,15 +47,18 @@ const createSetup = ({ esc, dog, courses, name, render, done }) => {
   function go(step) {
     x.step = step;
     render();
+    document.querySelector('.setup h1').focus(); // damit eine Vorlesehilfe den neuen Schritt ansagt
     scrollTo(0, 0);
   }
   const DO = {
-    next: () => go(x.step + 1),
+    next() {
+      x.skipped[x.step] = false;
+      go(x.step + 1);
+    },
     back: () => go(x.step - 1),
     skip() {
-      if (x.step === 1) x.courses = [];
-      x.kids = [];
-      go(3);
+      x.skipped[x.step] = true; // Eingetipptes bleibt stehen, falls man zurückgeht
+      go(x.step + 1);
     },
     count(b) {
       const n = +b.dataset.n;
@@ -69,9 +72,9 @@ const createSetup = ({ esc, dog, courses, name, render, done }) => {
     },
     done() {
       const result = {
-        courses: x.courses,
+        courses: x.skipped[1] ? [] : x.courses,
         ohne: x.ohne,
-        kids: x.kids.map((k, i) => ({ ...k, name: k.name.trim() || `Kind ${i + 1}` }))
+        kids: (x.skipped[2] ? [] : x.kids).map((k, i) => ({ ...k, name: k.name.trim() || `Kind ${i + 1}` }))
       };
       x = fresh();
       open = false;
@@ -93,8 +96,11 @@ const createSetup = ({ esc, dog, courses, name, render, done }) => {
     if (kind === 'course') x.courses = toggle(x.courses);
     else if (kind === 'mode') x.ohne = el.value === 'ohne';
     else if (kind === 'reads') k.liest = !!el.value;
-    else if (kind === 'fach') k.fach = toggle(k.fach);
-    else return;
+    else if (kind === 'fach') {
+      // Was ohne Lesen nicht zu sehen ist, bleibt gemerkt
+      const hidden = k.fach.filter(y => !k.liest && !KIDS.noText.includes(y));
+      k.fach = [...toggle(KIDS.chosen({ liest: k.liest, fach: { w: k.fach } })), ...hidden];
+    } else return;
     render();
     document.getElementById(el.id)?.focus();
   });

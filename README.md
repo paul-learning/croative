@@ -63,7 +63,7 @@ Du legst für jeden Erwachsenen einen Gastzugang an. Beim ersten Anmelden führt
 2. Wie viele Kinder lernen mit? Für jedes Kind Name, Spiele mit oder ohne Lesen und die Fächer.
 3. Ein Hinweis: Die Inhalte sind mit KI erstellt und nicht fachlich oder pädagogisch geprüft. Die App unterstützt nur, und Kinder sollten begleitet werden.
 
-Schritt 1 und 2 lassen sich überspringen, dann bleibt auf der Startseite der Knopf „Jetzt einrichten“. Ändern lässt sich alles jederzeit unter Einstellungen, „Lerninhalte“, auch für dein eigenes Konto. Dort steht auch der Hinweis.
+Schritt 1 und 2 lassen sich einzeln überspringen. Wer beide überspringt, lernt erst einmal Kroatisch und sieht auf der Startseite den Knopf „Jetzt einrichten“. Ändern lässt sich alles jederzeit unter Einstellungen, „Lerninhalte“, auch für dein eigenes Konto. Dort steht auch der Hinweis.
 
 Erwachsene, die ohne Lesen lernen, spielen die Spiele der jüngeren Kinder nur mit Bildern und Ton. Oben steht dann deutlich „Ohne Lesen“, daneben geht es mit einem Tipp zurück zum ganzen Kurs. Punkte und Serie gibt es dabei nicht, die Runden zählen aber für die Lernübersicht und die Erinnerung bleibt an dem Tag still.
 
