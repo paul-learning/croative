@@ -5,13 +5,13 @@ const createKidsReport = (KIDS, { esc, limit = 500, details = 80, render } = {})
   // Was eine Aufgabe übt. Karten ansehen, Paare finden, Häuser merken und Knochen zählen sind nicht dabei:
   // Dort kann man nichts falsch machen oder es geht ums Gedächtnis.
   const SKILLS = [
-    ['Hören und verstehen', ['ear', 'paint']],
+    ['Hören und verstehen', ['ear', 'paint', 'bingo']],
     ['Organe und Gelenke erkennen', ['name', 'body']],
-    ['Wissen', ['job', 'task', 'quiz', 'fact', 'gaps', 'order']],
-    ['Lesen und verstehen', ['read', 'riddle', 'odd', 'basket', 'monster', 'cat', 'truth', 'look']],
+    ['Wissen', ['job', 'task', 'quiz', 'fact', 'gaps', 'order', 'detective']],
+    ['Lesen und verstehen', ['read', 'riddle', 'odd', 'basket', 'monster', 'cat', 'truth', 'look', 'sort']],
     ['Von Deutsch nach §', ['trans']],
     ['Von § nach Deutsch', ['back']],
-    ['Wörter schreiben', ['spell', 'write']],
+    ['Wörter schreiben', ['spell', 'write', 'cross', 'secret']],
     ['Sätze bauen', ['sentence']]
   ];
   const LANGS = KIDS.subjects;
@@ -42,6 +42,12 @@ const createKidsReport = (KIDS, { esc, limit = 500, details = 80, render } = {})
         .find(x => x.includes(`[${w}]`))
         .replace(/[[\]]/g, '')
         .trim();
+    // Sortieren: die richtige Kiste
+    const box = KIDS.sets
+      .flatMap(s => s.sort || [])
+      .flatMap(x => x[1])
+      .find(x => x[2].includes(w));
+    if (box) return box[0];
     return find('quiz')?.[1] || (fact ? (fact[1] ? 'stimmt' : 'stimmt nicht') : '');
   }
 

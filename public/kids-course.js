@@ -4,6 +4,8 @@
 // words: Kroatisch → [Deutsch, Bild]. Bild: Emoji, '#rrggbb' Farbklecks, Zahl für so viele Äpfel, '@name' aus kids-art.js
 // sets: id nie ändern, daran hängt, was schon gespielt wurde.
 //   liest: false nur Bilder und Ton (Kind liest noch nicht), true mit Lesen und Schreiben
+//   extra: true gehört auf den Spielplatz, das sind bekannte Inhalte in anderer Spielform
+//   topics: [Name, Bild, Wörter] teilt w dort in Themen
 //   w: Wörter, frage: „Gdje je …?“ statt nur das Wort, spiele: [Art, wie oft] in dieser Reihenfolge
 const KIDS = {
   words: {
@@ -201,6 +203,15 @@ const KIDS = {
     riddle: [null, 'Wer bin ich?'],
     odd: [null, 'Was gehört nicht in die Schultasche?'],
     spell: [null, 'Bau das Wort.'],
+    bingo: [null, 'Hör zu und tippe. Drei in einer Reihe sind ein Bingo!'],
+    search: [null, 'Such die Wörter: Tippe auf den ersten und den letzten Buchstaben oder zieh einen Strich.'],
+    match: [null, 'Was gehört zusammen? Zieh eine Linie oder tippe beides an.'],
+    cross: [null, 'Löse das Kreuzworträtsel.'],
+    secret: [null, 'Finde das Geheimwort, ohne den Drachen zu wecken!'],
+    sort: [null, 'In welche Kiste gehört das?'],
+    missing: [null, 'Was fehlt?'],
+    trail: [null, 'Würfle dich zum Schatz!'],
+    detective: [null, 'Finde die falschen Wörter.'],
     sentence: [null, 'Bau den Satz.'],
     monster: [null, 'Welches Monster ist es?'],
     studio: [null, 'Jetzt bist du dran: Bau dein eigenes Monster.'],

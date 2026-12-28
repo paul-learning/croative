@@ -198,6 +198,63 @@
         ['sentence', 2]
       ]
     },
+    // ---------- Spielplatz ----------
+    {
+      id: 'e10',
+      title: 'Bingo',
+      hr: 'Listen!',
+      icon: ['🎱', '👂'],
+      spiele: [['bingo', 3]]
+    },
+    {
+      id: 'e11',
+      title: 'Suchsel',
+      hr: 'Word search',
+      icon: ['🔎', '🔤'],
+      spiele: [['search', 2]]
+    },
+    {
+      id: 'e17',
+      title: 'Verbinden',
+      hr: 'Match them!',
+      icon: ['✍️', '🔗'],
+      spiele: [['match', 3]]
+    },
+    {
+      id: 'e12',
+      title: 'Kreuzworträtsel',
+      hr: 'Crossword',
+      icon: ['✏️', '🧩'],
+      spiele: [['cross', 2]]
+    },
+    {
+      id: 'e13',
+      title: 'Geheimwort',
+      hr: 'Secret word',
+      icon: ['🐲', '💤'],
+      spiele: [['secret', 5]]
+    },
+    {
+      id: 'e14',
+      title: 'Aufräumen',
+      hr: 'Tidy up!',
+      icon: ['📦', '🧦'],
+      spiele: [['sort', 2]]
+    },
+    {
+      id: 'e15',
+      title: 'Was fehlt?',
+      hr: "What's missing?",
+      icon: ['👀', '❓'],
+      spiele: [['missing', 5]]
+    },
+    {
+      id: 'e16',
+      title: 'Schatzsuche',
+      hr: 'Treasure hunt',
+      icon: ['🎲', '💎'],
+      spiele: [['trail']]
+    },
     // ---------- Ohne Lesen ----------
     // Stehen hinten, weil „Heft-Check“ seine falschen Antworten aus dem ersten Set mit dem Wort nimmt
     {
@@ -253,6 +310,23 @@
   ];
 
   const en = t => 'en:' + t;
+  // Der Spielplatz mischt alles, was in den Sets mit Lesen vorkommt
+  const TOPICS = [
+    ['Colours', '🎨', COLOURS],
+    ['Clothes', '👗', [...CLOTHES1, ...CLOTHES2]],
+    ['My things', '🎸', THINGS],
+    ['Numbers', '🔟', NUMBERS],
+    ['Animals', '🐾', ANIMALS],
+    ['Food', '🍎', FOOD]
+  ];
+  for (const s of sets)
+    if (!s.w)
+      Object.assign(s, {
+        extra: true,
+        mix: true,
+        w: TOPICS.flatMap(t => t[2]),
+        topics: TOPICS.map(([name, pic, list]) => [name, pic, list.map(en)])
+      });
   for (const [w, x] of Object.entries(words)) KIDS.words[en(w)] = x;
   for (const s of sets)
     KIDS.sets.push({

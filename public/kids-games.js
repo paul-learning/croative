@@ -17,6 +17,16 @@
 //   order  Reihenfolge finden               q, parts, tiles
 //   body   Organe an ihren Platz setzen     order: Organe in der Reihenfolge der Fragen
 //   pump   Herz schlagen lassen             beats: wie oft
+// Spielplatz: bekannte Wörter und Fragen in anderer Spielform. skill sagt der Lernübersicht, was die Aufgabe übt.
+//   bingo  drei in einer Reihe              w: neun Felder, order: Reihenfolge der Ansagen
+//   search Suchsel                          grid: Zeilen aus Buchstaben, words: { w, cells: [Zeile, Spalte] }
+//   match  mit Linien verbinden             left, right: dieselben Wörter, verschieden gemischt
+//   cross  Kreuzworträtsel                  words: { w, cells }, rows, cols
+//   secret Geheimwort Buchstabe für Buchstabe  word, abc: Tasten
+//   sort   in Kisten sortieren              q, boxes: [Name, Bild], items: [Text, Kiste]
+//   missing  Was fehlt?                     w: Bilder, left: ohne das gesuchte, a, opts
+//   trail  Schatzsuche mit Würfel           fields, asks: { k, q, pic, say, opts, a, item, why, after }
+//   detective  falsche Wörter finden        parts: Text und [richtig, falsch] im Wechsel, tiles
 // Englische Texte beginnen mit „en:“ (siehe kids-english.js), spanische mit „es:“ (kids-spanish.js),
 // deutsche mit „de:“ (kids-science.js), kroatische stehen ohne da.
 // plain nimmt das für die Anzeige weg.
@@ -30,6 +40,18 @@ const createKidsGames = KIDS => {
     return a;
   };
   const pick = (a, n) => shuffle(a).slice(0, n);
+  // Wie pick, aber bis zur Hälfte Wörter oder Fragen, die zuletzt nicht geklappt haben
+  function favour(a, n, weak, key = x => x) {
+    const first = pick(
+      a.filter(x => weak.includes(key(x))),
+      Math.ceil(n / 2)
+    );
+    const rest = pick(
+      a.filter(x => !first.includes(x)),
+      n - first.length
+    );
+    return shuffle([...first, ...rest]);
+  }
   const others = (a, x, n) =>
     pick(
       a.filter(y => y !== x),
@@ -67,7 +89,105 @@ const createKidsGames = KIDS => {
     return { opts, a: opts.indexOf(right) };
   }
 
+  // Felder eines Worts ab Zeile r und Spalte c, waagerecht oder senkrecht
+  const line = (chars, r, c, down) => chars.map((_, i) => (down ? [r + i, c] : [r, c + i]));
+  const chars = w => letters(w).map(x => x.toLowerCase());
+  const short = (w, min, max) => canSpell(w) && chars(w).length >= min && chars(w).length <= max;
+
+  // Suchsel: Wörter waagerecht oder senkrecht, jedes kommt genau einmal vor
+  const GRID = 8;
+  function wordSearch(choose) {
+    for (;;) {
+      const at = new Map(),
+        words = [];
+      for (const w of choose()) {
+        const cs = chars(w);
+        for (let i = 0; i < 60; i++) {
+          const down = Math.random() < 0.5,
+            along = (Math.random() * (GRID - cs.length + 1)) | 0,
+            across = (Math.random() * GRID) | 0;
+          const cells = line(cs, down ? along : across, down ? across : along, down);
+          if (!cells.every((p, j) => (at.get(p.join()) ?? cs[j]) === cs[j])) continue;
+          cells.forEach((p, j) => at.set(p.join(), cs[j]));
+          words.push({ w, cells });
+          break;
+        }
+      }
+      // Zum Auffüllen fast nur Mitlaute, damit keine anderen Wörter entstehen
+      const fill = 'bcdfghjklmnprstvwzee';
+      const grid = Array.from({ length: GRID }, (_, r) =>
+        Array.from({ length: GRID }, (_, c) => at.get([r, c].join()) ?? fill[(Math.random() * fill.length) | 0])
+      );
+      const lines = [...grid.map(r => r.join('')), ...grid.map((_, c) => grid.map(r => r[c]).join(''))];
+      const times = w => lines.reduce((n, l) => n + l.split(chars(w).join('')).length - 1, 0);
+      if (words.length === choose.n && words.every(x => times(x.w) === 1)) return { grid, words };
+    }
+  }
+
+  // Kreuzworträtsel: Jedes Wort kreuzt ein anderes, und nebeneinander liegende Buchstaben gehören immer zusammen
+  const CROSS = 9;
+  function layCross(list, n) {
+    const at = new Map(), // 'Zeile,Spalte' → { c: Buchstabe, down: Richtungen, die dort schon liegen }
+      words = [];
+    const free = (r, c) => !at.has([r, c].join());
+    const all = () => words.flatMap(x => x.cells);
+    const span = (cells, i) => Math.max(...cells.map(p => p[i])) - Math.min(...cells.map(p => p[i])) + 1;
+    const put = (w, cells, down) => {
+      chars(w).forEach((c, i) => {
+        const x = at.get(cells[i].join());
+        at.set(cells[i].join(), { c, down: [...(x?.down || []), down] });
+      });
+      words.push({ w, cells });
+    };
+    function fits(cs, cells, down) {
+      const [r, c] = cells[0],
+        [r2, c2] = cells.at(-1);
+      if (!free(r - down, c - !down) || !free(r2 + +down, c2 + +!down)) return false;
+      let crossed = 0;
+      for (const [i, [y, x]] of cells.entries()) {
+        const old = at.get([y, x].join());
+        if (old) {
+          if (old.c !== cs[i] || old.down.includes(down)) return false;
+          crossed++;
+        } else if (down ? !free(y, x - 1) || !free(y, x + 1) : !free(y - 1, x) || !free(y + 1, x)) return false;
+      }
+      const both = [...all(), ...cells];
+      return crossed && span(both, 0) <= CROSS && span(both, 1) <= CROSS;
+    }
+    for (const w of list) {
+      if (words.length === n) break;
+      const cs = chars(w);
+      if (!words.length) {
+        put(w, line(cs, 0, 0, false), false);
+        continue;
+      }
+      const spots = [];
+      for (const [y, x] of all())
+        for (let i = 0; i < cs.length; i++)
+          for (const down of [true, false]) {
+            const cells = line(cs, down ? y - i : y, down ? x : x - i, down);
+            if (fits(cs, cells, down)) spots.push([cells, down]);
+          }
+      if (spots.length) put(w, ...pick(spots, 1)[0]);
+    }
+    const [top, left] = [0, 1].map(i => Math.min(...all().map(p => p[i])));
+    return {
+      words: words.map(x => ({ ...x, cells: x.cells.map(([r, c]) => [r - top, c - left]) })),
+      rows: span(all(), 0),
+      cols: span(all(), 1)
+    };
+  }
+  function crossword(choose, n) {
+    let best;
+    for (let i = 0; i < 100 && !(best?.words.length === n); i++) {
+      const x = layCross(choose(), n);
+      if (!best || x.words.length > best.words.length) best = x;
+    }
+    return best;
+  }
+
   // Jede Funktion liefert n Aufgaben. n fehlt, wenn es immer genau eine ist.
+  // weak: Wörter und Fragen, die beim letzten Mal nicht auf Anhieb geklappt haben. Der Spielplatz nimmt sie bevorzugt.
   const MAKE = {
     cards: s => [{ t: 'cards', w: s.w }],
     ear: (s, n) =>
@@ -227,6 +347,123 @@ const createKidsGames = KIDS => {
     studio: () => [{ t: 'studio', m: { c: 0, e: 1, a: 0, l: 0 } }],
     tip: () => [{ t: 'tip' }],
     cat: (s, n) => pick([...KIDS.places.keys()], n).map(place => ({ t: 'cat', place })),
+    // ---------- Spielplatz ----------
+    bingo: (s, n, weak) =>
+      pick(s.topics, n).map(([, , list]) => {
+        // Kleine Themen mit anderen Wörtern auf neun Felder auffüllen
+        const own = favour(list, 9, weak);
+        const more = pick(
+          s.w.filter(w => !list.includes(w)),
+          9 - own.length
+        );
+        const w = shuffle([...own, ...more]);
+        return { t: 'bingo', w, order: shuffle(w) };
+      }),
+    search: (s, n, weak) =>
+      Array.from({ length: n }, () => {
+        const choose = () =>
+          favour(
+            s.w.filter(w => short(w, 4, GRID)),
+            choose.n,
+            weak
+          );
+        choose.n = s.lang === 'sk' ? 4 : 5;
+        return { t: 'search', skill: s.lang === 'sk' ? 'job' : 'trans', ...wordSearch(choose) };
+      }),
+    match: (s, n, weak) =>
+      Array.from({ length: n }, () => {
+        const left = favour(s.w, 5, weak);
+        return { t: 'match', skill: s.lang === 'sk' ? 'job' : 'back', left, right: shuffle(left) };
+      }),
+    cross: (s, n, weak) =>
+      Array.from({ length: n }, () => ({
+        t: 'cross',
+        ...crossword(
+          () =>
+            favour(
+              s.w.filter(w => short(w, 3, CROSS)),
+              10,
+              weak
+            ),
+          5
+        )
+      })),
+    secret: (s, n, weak) =>
+      favour(
+        s.w.filter(w => short(w, 4, 11)),
+        n,
+        weak
+      ).map(word => ({
+        t: 'secret',
+        word,
+        abc: [...('abcdefghijklmnopqrstuvwxyz' + (german(word) ? 'äöü' : ''))]
+      })),
+    sort: (s, n, weak) =>
+      s.sort
+        ? pick(s.sort, n).map(([q, boxes]) => ({
+            t: 'sort',
+            skill: 'job',
+            q,
+            boxes: boxes.map(b => b.slice(0, 2)),
+            items: shuffle(boxes.flatMap(([, , list], i) => list.map(x => [x, i])))
+          }))
+        : Array.from({ length: n }, () => {
+            const boxes = pick(s.topics, 3);
+            return {
+              t: 'sort',
+              boxes: boxes.map(b => b.slice(0, 2)),
+              items: shuffle(boxes.flatMap(([, , list], i) => favour(list, 3, weak).map(w => [w, i])))
+            };
+          }),
+    missing: (s, n, weak) =>
+      Array.from({ length: n }, () => {
+        const [, , list] = pick(s.topics, 1)[0];
+        const w = favour(list, 6, weak),
+          a = w.find(x => weak.includes(x)) || w[0];
+        // Zur Wahl stehen auch Wörter, deren Bild noch da ist. Man muss sie also lesen.
+        return {
+          t: 'missing',
+          skill: s.lang === 'sk' ? 'name' : 'trans',
+          w: shuffle(w),
+          left: shuffle(w.filter(x => x !== a)),
+          a,
+          opts: shuffle([a, ...others(w, a, 3)])
+        };
+      }),
+    trail: (s, _, weak) => {
+      const fields = 14; // Start, zwölf Felder, Schatz: höchstens zwölf Fragen
+      const asks = s.quiz
+        ? favour(
+            [...s.quiz.map(x => ['quiz', x]), ...s.facts.map(x => ['fact', x])],
+            fields - 2,
+            weak,
+            x => x[1][0]
+          ).map(([k, x]) => {
+            const { q, opts, a, why } = MAKE[k]({ quiz: [x], facts: [x] }, 1)[0];
+            return { k, q, say: 'de:' + q, opts, a, item: q, why };
+          })
+        : favour(s.w, fields - 2, weak).map((w, i) => {
+            const k = ['trans', 'back', 'ear'][i % 3],
+              words = shuffle([w, ...others(pool(s, w), w, 2)]);
+            const show = k === 'trans' ? plain : x => KIDS.words[x][0];
+            return {
+              k,
+              q: { trans: KIDS.words[w][0], back: plain(w), ear: '' }[k],
+              pic: k === 'trans' ? w : null,
+              say: k === 'trans' ? '' : w,
+              opts: words.map(show),
+              a: show(w),
+              item: w,
+              after: w
+            };
+          });
+      return [{ t: 'trail', fields, asks }];
+    },
+    detective: (s, n) =>
+      pick(s.fehler, n).map(text => {
+        const parts = text.split(/[[\]]/).map((p, i) => (i % 2 ? p.split('|') : p));
+        return { t: 'detective', parts, tiles: shuffle(parts.filter((_, i) => i % 2).map(p => p[0])) };
+      }),
     truth: (s, n) => {
       const all = [...KIDS.places.keys()];
       const right = shuffle(Array.from({ length: n }, (_, i) => i % 2 === 0)); // nie alle gleich
@@ -270,7 +507,7 @@ const createKidsGames = KIDS => {
     while (n < right.length && right[n] === got[n]) n++;
     return [...plain(w).replace(article(w), '')].map(c => (/[\p{L}\p{N}]/u.test(c) && i++ >= n ? '_' : c));
   }
-  const build = set => set.spiele.flatMap(([k, n]) => MAKE[k](set, n || 1).map(s => ({ ...s, k })));
+  const build = (set, weak = []) => set.spiele.flatMap(([k, n]) => MAKE[k](set, n || 1, weak).map(s => ({ ...s, k })));
 
   // Alles, was gesprochen wird: [Text, Sprache, w Wort oder s Satz]. Für die Aufnahmen und ihre Prüfung.
   function spoken() {
@@ -286,7 +523,10 @@ const createKidsGames = KIDS => {
     for (const x of KIDS.praise) hr(x);
     const asked = KIDS.sets.flatMap(s => [...(s.quiz || []), ...(s.facts || []), ...(s.order || [])].map(x => x[0]));
     for (const q of new Set(asked)) hr('de:' + q);
-    for (const s of KIDS.sets) for (const x of s.gaps || []) hr('de:' + x.replace(/[[\]]/g, ''));
+    // Beim Fehlerdetektiv wird der richtige Text vorgelesen
+    for (const s of KIDS.sets)
+      for (const x of [...(s.gaps || []), ...(s.fehler || [])])
+        hr('de:' + x.replace(/\|[^\]]*/g, '').replace(/[[\]]/g, ''));
     for (const x of [KIDS.science.hello, ...KIDS.science.praise]) hr(x);
     const e = KIDS.english;
     for (const x of [e.hello, ...e.praise, KIDS.spanish.hello, ...KIDS.spanish.praise]) hr(x);
@@ -296,5 +536,5 @@ const createKidsGames = KIDS => {
     for (const [ear] of Object.values(KIDS.help)) if (ear) out.push([ear, 'de', 's']);
     return out;
   }
-  return { build, spoken, letters, plain, code, english, shuffle, written, hint, wrongArticle };
+  return { build, spoken, letters, chars, plain, code, english, shuffle, written, hint, wrongArticle };
 };

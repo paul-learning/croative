@@ -9,6 +9,8 @@
 //   facts: [Satz, stimmt er?, Erklärung danach]
 //   gaps: Text mit [Lücken]
 //   order: [Frage, Schritte in der richtigen Reihenfolge]
+//   fehler: Text aus gaps mit [richtig|falsch]
+//   sort: [Frage, [Kiste, Bild, was hineingehört]]
 {
   const words = {
     'das Herz': ['pumpt Blut durch den Körper', '@herz'],
@@ -320,6 +322,126 @@
       spiele: [['name', 3], ['body'], ['job', 3], ['quiz', 6], ['write', 4]]
     }
   ];
+
+  // ---------- Spielplatz ----------
+  const ALL = [...ORGANS, 'der Dünndarm', 'der Dickdarm', ...JOINTS];
+  const DLRG = ['das Mitglied', 'die Spende', 'die Sicherheit', 'der Gewinn', 'die Rettung'];
+  const every = list => [...new Map(sets.flatMap(s => s[list] || []).map(x => [x[0], x])).values()];
+  const extra = [
+    {
+      id: 'sk9',
+      title: 'Suchsel',
+      hr: 'Versteckte Wörter',
+      icon: ['🔎', '🔤'],
+      w: [...ALL, ...DLRG],
+      spiele: [['search', 2]]
+    },
+    {
+      id: 'sk16',
+      title: 'Verbinden',
+      hr: 'Was gehört zusammen?',
+      icon: ['✍️', '🔗'],
+      w: [...ALL, ...DLRG],
+      spiele: [['match', 3]]
+    },
+    {
+      id: 'sk10',
+      title: 'Kreuzworträtsel',
+      hr: 'Wer macht was?',
+      icon: ['✏️', '🧩'],
+      w: [...ALL, ...DLRG],
+      spiele: [['cross', 2]]
+    },
+    {
+      id: 'sk11',
+      title: 'Fehlerdetektiv',
+      hr: 'Da stimmt was nicht!',
+      icon: ['🕵️', '❌'],
+      w: [],
+      fehler: [
+        'Das Herz ist wie eine [Pumpe|Lampe]. Es besteht aus [Muskeln|Knochen]. Es versorgt den Körper mit [Blut|Saft]. Das Klopfen heißt Herzschlag.',
+        'Die Lunge hat zwei [Lungenflügel|Nasenlöcher]. Sie holt [Sauerstoff|Zucker] aus der Luft. Über kleine [Adern|Straßen] kommt er ins Blut.',
+        'Die Nieren [filtern|trinken] das Blut. Sie ziehen Wasser heraus. Dabei entsteht [Urin|Milch]. Er sammelt sich in der [Blase|Lunge].',
+        'Ich gehe nur ins Wasser, wenn ich mich [wohl|krank] fühle. Bei [Gewitter|Sonnenschein] gehe ich sofort hinaus. Ich springe nur, wenn das Wasser [tief|schmutzig] genug ist.',
+        'Die DLRG rettet Menschen vor dem [Ertrinken|Einschlafen]. Sie will keinen [Gewinn|Kuchen] machen. Viele [Mitglieder|Fische] helfen mit und sorgen für [Sicherheit|Lärm] am Wasser.'
+      ],
+      spiele: [['detective', 3]]
+    },
+    {
+      id: 'sk12',
+      title: 'Aufräumen',
+      hr: 'Was gehört wohin?',
+      icon: ['📦', '🫁'],
+      w: [],
+      sort: [
+        [
+          'Wobei hilft das im Körper?',
+          [
+            ['Essen verdauen', '🍎', ['der Magen', 'der Dünndarm', 'der Dickdarm']],
+            ['Urin loswerden', '🚽', ['die Nieren', 'die Blase']],
+            ['Luft holen', '🌬️', ['die Lunge', 'die Lungenflügel']]
+          ]
+        ],
+        [
+          'Welches Gelenk ist das?',
+          [
+            ['Kugelgelenk', '@kugelgelenk', ['die Schulter', 'die Hüfte', 'kreist in alle Richtungen']],
+            ['Scharniergelenk', '@scharniergelenk', ['das Knie', 'der Ellenbogen', 'klappt auf und zu']],
+            ['Sattelgelenk', '@sattelgelenk', ['der Daumen', 'sieht aus wie ein Reitsattel']]
+          ]
+        ],
+        [
+          'Baden: gute Idee oder gefährlich?',
+          [
+            [
+              'Gute Idee',
+              '👍',
+              ['bei Donner sofort hinausgehen', 'erst schauen, dann springen', 'den Müll in den Mülleimer werfen']
+            ],
+            [
+              'Gefährlich',
+              '⚠️',
+              [
+                'mit vollem Bauch schwimmen',
+                'allein weit hinausschwimmen',
+                'baden, wo Boote fahren',
+                'krank ins Wasser gehen'
+              ]
+            ]
+          ]
+        ]
+      ],
+      spiele: [['sort', 3]]
+    },
+    {
+      id: 'sk13',
+      title: 'Geheimwort',
+      hr: 'Weck nicht den Drachen!',
+      icon: ['🐲', '💤'],
+      w: [...ALL, ...DLRG],
+      spiele: [['secret', 5]]
+    },
+    {
+      id: 'sk14',
+      title: 'Was fehlt?',
+      hr: 'Schau genau hin',
+      icon: ['👀', '❓'],
+      w: ORGANS,
+      topics: [['Organe', '@koerper', ORGANS.map(w => 'de:' + w)]],
+      spiele: [['missing', 4]]
+    },
+    {
+      id: 'sk15',
+      title: 'Schatzsuche',
+      hr: 'Alle Fragen gemischt',
+      icon: ['🎲', '💎'],
+      w: [],
+      quiz: every('quiz'),
+      facts: every('facts'),
+      spiele: [['trail']]
+    }
+  ];
+  sets.push(...extra.map(s => ({ ...s, extra: true })));
 
   const HELP = { cards: 'Tippe auf jede Karte und lies sie durch.', write: 'Schreib das Wort.' };
   const de = t => 'de:' + t;
