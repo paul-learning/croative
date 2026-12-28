@@ -40,7 +40,7 @@ const createKidsGames = KIDS => {
     return a;
   };
   const pick = (a, n) => shuffle(a).slice(0, n);
-  // Wie pick, aber bis zur Hälfte Wörter oder Fragen, die zuletzt nicht geklappt haben
+  // Wie pick, aber Wörter oder Fragen, die zuletzt nicht geklappt haben, füllen zuerst die Hälfte der Plätze
   function favour(a, n, weak, key = x => x) {
     const first = pick(
       a.filter(x => weak.includes(key(x))),
@@ -408,11 +408,15 @@ const createKidsGames = KIDS => {
             items: shuffle(boxes.flatMap(([, , list], i) => list.map(x => [x, i])))
           }))
         : Array.from({ length: n }, () => {
-            const boxes = pick(s.topics, 3);
+            // Zwei Kisten, in die dasselbe passen könnte, stehen nie zusammen da
+            let boxes;
+            do boxes = pick(s.topics, 3);
+            while (s.clash.every(name => boxes.some(b => b[0] === name)));
+            const fits = list => list.filter(w => !s.unsure.includes(w));
             return {
               t: 'sort',
               boxes: boxes.map(b => b.slice(0, 2)),
-              items: shuffle(boxes.flatMap(([, , list], i) => favour(list, 3, weak).map(w => [w, i])))
+              items: shuffle(boxes.flatMap(([, , list], i) => favour(fits(list), 3, weak).map(w => [w, i])))
             };
           }),
     missing: (s, n, weak) =>

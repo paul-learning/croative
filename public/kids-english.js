@@ -239,6 +239,8 @@
       title: 'Aufräumen',
       hr: 'Tidy up!',
       icon: ['📦', '🧦'],
+      unsure: ['en:orange', 'en:fish'], // passen auch zu Food
+      clash: ['Clothes', 'My things'],
       spiele: [['sort', 2]]
     },
     {

@@ -459,6 +459,46 @@ test('Spielplatz: mit dem Stift ziehen, tippen geht auch, und er rückt nach obe
   assert.deepEqual(errors, []);
 });
 
+test('Spielplatz: Doppeltipp beantwortet nichts Neues, Kreuzworträtsel merkt sich Fehler beim Wechseln', async t => {
+  const { page, errors, saved } = await openApp(t);
+  await addKid(page, 'Lea', true);
+  await page.selectOption('#who', { label: 'Lea' });
+  await page.getByRole('button', { name: 'Englisch' }).click();
+  await page.click('[data-kid=play][data-x=e14]');
+  // Zwei Tipps auf dieselbe Kiste, bis zweimal nacheinander verschiedene Kisten dran wären
+  for (let i = 0; i < 4; i++) {
+    await page.evaluate(() => {
+      const box = document.querySelector('.k-boxes .a').dataset.x;
+      for (let n = 0; n < 2; n++) document.querySelector(`.k-boxes [data-x="${box}"]`).click();
+    });
+    await page.waitForTimeout(450);
+  }
+  await page.click('.k-quit');
+  const sorted = (await saved(s => s.kids[0].log?.length === 1)).kids[0].log[0].r;
+  assert.deepEqual(
+    sorted.map(r => r[2]),
+    [0, 0, 0, 0]
+  );
+  await page.click('[data-kid=play][data-x=e12]');
+  const type = async x => {
+    await page.fill('#k-word', x);
+    await page.keyboard.press('Enter');
+  };
+  await type('xx');
+  await type('xx');
+  const word = (await page.locator('.g-cross .k-text').innerText()).trim();
+  await page.click('.k-nums [data-x="1"]');
+  assert.equal(await page.locator('.g-cross .k-text').count(), 0);
+  await page.click('.k-nums [data-x="0"]');
+  assert.equal((await page.locator('.g-cross .k-text').innerText()).trim(), word);
+  await type(word);
+  await page.locator('.k-nums [data-x="0"]:disabled').waitFor();
+  await page.click('.k-quit');
+  const crossed = (await saved(s => s.kids[0].log?.length === 2)).kids[0].log[1].r;
+  assert.deepEqual(crossed, [['cross', 'en:' + word, 2]]);
+  assert.deepEqual(errors, []);
+});
+
 test('Lernübersicht: Runden, Abbruch und Ergebnisse je Kind', async t => {
   const { page, errors, saved } = await openApp(t, { init: hurry });
   await addKid(page, '<b>Lea', true);

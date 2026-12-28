@@ -385,6 +385,11 @@ const createKids = app => {
     s.typed = s.misses > 1 ? '' : typed;
     if (s.misses === 2) speak(word);
   }
+  // Nach einem Bildwechsel kurz nichts annehmen, sonst beantwortet ein Doppeltipp schon die nächste Frage
+  function calm(s) {
+    s.calm = true;
+    later(s, 400, () => (s.calm = false));
+  }
   const same = (a, b) => a[0] === b[0] && a[1] === b[1];
   // Klasse a trägt immer die Lösung. Sichtbar wird sie erst mit tipp.
   const tipp = s => (s.misses > 1 && !s.hit ? 'tipp' : '');
@@ -954,7 +959,7 @@ const createKids = app => {
       }
     },
     cross: {
-      init: () => ({ n: 0, got: [] }),
+      init: () => ({ n: 0, got: [], kept: [] }),
       own: () => true,
       ask: s => (s.misses > 1 ? s.words[s.n].w : ''),
       view: s => {
@@ -981,14 +986,15 @@ const createKids = app => {
         }<div class="k-cross" style="--n:${s.cols}">${Array.from({ length: s.rows * s.cols }, (_, i) => cell((i / s.cols) | 0, i % s.cols)).join('')}</div>${next(!!s.hit)}`;
       },
       go(s, n) {
-        Object.assign(s, { n, misses: 0, bad: 0, typed: '' });
+        // Jedes Wort behält seine Fehler und seine Hilfe, auch wenn zwischendurch ein anderes dran ist
+        const { misses, bad, typed, hint, article } = s;
+        s.kept[s.n] = { misses, bad, typed, hint, article };
+        Object.assign(s, { n, misses: 0, bad: 0, typed: '' }, s.kept[n]);
         draw();
         $('#k-word')?.focus({ preventScroll: true });
       },
       tap(s, x) {
-        if (+x === s.n) return;
-        if (s.bad) grade(s, s.words[s.n].w); // der Fehler gehört zum alten Wort
-        GAMES.cross.go(s, +x);
+        if (+x !== s.n) GAMES.cross.go(s, +x);
       },
       type(s, typed) {
         if (s.hit || !typed.trim()) return;
@@ -1077,6 +1083,7 @@ const createKids = app => {
         s.misses = 0;
         s.n++;
         if (s.n === s.items.length) return hit('fertig');
+        calm(s);
         app.beep(true);
         draw();
         speak(GAMES.sort.ask(s));
@@ -1093,6 +1100,7 @@ const createKids = app => {
       tap(s, w) {
         if (!s.seen) {
           s.seen = true;
+          calm(s);
           return draw();
         }
         if (w === s.a) hit(w, w);
@@ -1134,6 +1142,7 @@ const createKids = app => {
           s.die = 1 + ((Math.random() * 3) | 0);
           s.at = Math.min(s.at + s.die, s.fields - 1);
           if (s.at === s.fields - 1) return hit('schatz');
+          calm(s);
           Object.assign(s, { n: s.n + 1, roll: false, out: [], misses: 0 });
           app.beep(true);
           draw();
@@ -1145,6 +1154,7 @@ const createKids = app => {
         g.res.push([q.k, q.item, s.bad || 0]);
         s.bad = 0;
         s.roll = true;
+        calm(s);
         app.beep(true);
         draw();
         speak(q.after);
@@ -1188,6 +1198,7 @@ const createKids = app => {
         s.misses = 0;
         if (s.now === null) {
           s.now = +x;
+          calm(s);
           return draw();
         }
         grade(s, x);
@@ -1336,7 +1347,7 @@ const createKids = app => {
     again: () => speak(...[GAMES[g.s.t].ask?.(g.s)].flat()),
     say: x => speak(x),
     tap(x) {
-      if (!g.s.hit) GAMES[g.s.t].tap?.(g.s, x);
+      if (!g.s.hit && !g.s.calm) GAMES[g.s.t].tap?.(g.s, x);
     },
     remove(x) {
       if (armed !== x) armed = x;
@@ -1348,7 +1359,7 @@ const createKids = app => {
     }
   };
   // Mit Stift, Finger oder Maus von einem Feld zum anderen ziehen gilt wie beide antippen.
-  let drag = null; // { b: Feld, an dem der Strich beginnt, id: Stift oder Finger, line: der Strich }
+  let drag = null; // { b: Feld, an dem der Strich beginnt, id: Stift oder Finger, x, y: Anfang, line: der Strich }
   const endDrag = () => {
     drag?.line?.remove();
     drag = null;
@@ -1357,12 +1368,13 @@ const createKids = app => {
   document.addEventListener('pointerdown', e => {
     if (drag || !e.isPrimary || !g || g.s.hit) return;
     const b = e.target.closest('.k-drag [data-kid=tap]:enabled');
-    if (b) drag = { b, id: e.pointerId };
+    if (b) drag = { b, id: e.pointerId, x: e.clientX, y: e.clientY };
   });
   document.addEventListener('pointermove', e => {
     if (e.pointerId !== drag?.id) return;
     if (!drag.line) {
-      if (fieldAt(e) === drag.b) return; // noch im selben Feld, das bleibt ein Tippen
+      // Noch im selben Feld oder nur ein wenig verrutscht: Das ist kein Strich
+      if (fieldAt(e) === drag.b || Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 16) return;
       drag.line = stage.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
       drag.line.setAttribute('class', 'k-line');
     }

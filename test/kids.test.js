@@ -112,6 +112,10 @@ test('Spielplatz: Rätsel gehen auf, Bingo und Schatzsuche haben genug Aufgaben'
             info
           );
         if (s.t === 'sort') assert.ok(s.items.length > 5 && s.items.every(([x, i]) => x && s.boxes[i]), info);
+        if (s.t === 'sort') {
+          assert.ok(!s.items.some(([x]) => ['en:orange', 'en:fish'].includes(x)), info);
+          assert.ok(!['Clothes', 'My things'].every(x => s.boxes.some(b => b[0] === x)), info);
+        }
         if (s.t === 'missing') assert.ok(s.left.length === 5 && !s.left.includes(s.a) && s.opts.includes(s.a), info);
         if (s.t === 'detective') {
           assert.equal(new Set(s.tiles).size, s.tiles.length, info);
