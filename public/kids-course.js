@@ -278,8 +278,8 @@ const KIDS = {
     return mine.length ? mine : fits;
   },
   // Fächer, für die ein Erwachsener den Spielplatz freigeschaltet hat (kid.spiel, siehe store.js).
-  // Kinder von vor der Freischaltung haben noch keine Angabe: Was sie schon hatten, bleibt offen.
+  // Ohne Angabe ist er überall gesperrt.
   playground(kid) {
-    return KIDS.chosen(kid).filter(x => (kid.spiel ? kid.spiel.w : kid.liest ? ['en', 'sk'] : []).includes(x));
+    return KIDS.chosen(kid).filter(x => kid.spiel?.w.includes(x));
   }
 };

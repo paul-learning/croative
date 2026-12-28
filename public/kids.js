@@ -253,7 +253,7 @@ const createKids = app => {
     const k = kidById(el.dataset.of),
       x = el.dataset.kidSpiel;
     // Fächer, die gerade abgewählt sind, behalten ihre Einstellung
-    const before = (k.spiel?.w || KIDS.playground({ ...k, fach: null })).filter(y => y !== x);
+    const before = (k.spiel?.w || []).filter(y => y !== x);
     change(k.id, { spiel: { t: Date.now(), w: el.checked ? [...before, x] : before } });
     app.render();
     document.querySelector(`[data-kid-spiel="${x}"][data-of="${CSS.escape(k.id)}"]`)?.focus();
@@ -1471,10 +1471,7 @@ const createKids = app => {
     } else if (el.dataset.kidFach) pickSubject(el);
     else if (el.dataset.kidSpiel) unlock(el);
     else if (el.dataset.kidReads) {
-      const k = kidById(el.dataset.kidReads);
-      // Ohne Angabe zum Spielplatz hinge sonst am Lesen, was offen ist. Es bleibt so, wie es gerade ist.
-      const spiel = k.spiel || { t: Date.now(), w: KIDS.playground({ ...k, fach: null }) };
-      change(k.id, { liest: el.checked, spiel });
+      change(el.dataset.kidReads, { liest: el.checked });
       app.render();
     }
   });
