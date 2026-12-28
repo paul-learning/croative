@@ -17,7 +17,8 @@
 //   order  Reihenfolge finden               q, parts, tiles
 //   body   Organe an ihren Platz setzen     order: Organe in der Reihenfolge der Fragen
 //   pump   Herz schlagen lassen             beats: wie oft
-// Englische Texte beginnen mit „en:“ (siehe kids-english.js), deutsche mit „de:“ (kids-science.js).
+// Englische Texte beginnen mit „en:“ (siehe kids-english.js), spanische mit „es:“ (kids-spanish.js),
+// deutsche mit „de:“ (kids-science.js), kroatische stehen ohne da.
 // plain nimmt das für die Anzeige weg.
 const createKidsGames = KIDS => {
   const shuffle = a => {
@@ -37,14 +38,16 @@ const createKidsGames = KIDS => {
   // lj, nj und dž sind im Kroatischen je ein Buchstabe
   const english = t => t.startsWith('en:');
   const german = t => t.startsWith('de:');
-  const plain = t => (english(t) || german(t) ? t.slice(3).trim() : t);
+  const spanish = t => t.startsWith('es:');
+  const code = t => /^(en|es|de):/.exec(t)?.[1] || 'hr';
+  const plain = t => (code(t) === 'hr' ? t : t.slice(3).trim());
   // Artikel vor dem Wort: „a guitar“, „die Lunge“
   const article = w => (german(w) ? /^(der|die|das) (?=.)/ : /^(an?) (?=.)/);
-  const letters = w => (english(w) || german(w) ? [...plain(w).replace(article(w), '')] : w.match(/lj|nj|dž|./gu));
+  const letters = w => (code(w) === 'hr' ? w.match(/lj|nj|dž|./gu) : [...plain(w).replace(article(w), '')]);
   const words = s => plain(s).split(' ');
   // Zu kurz oder mit Leerzeichen und Bindestrich eignet sich ein Wort nicht zum Buchstabieren
   const canSpell = w =>
-    english(w) || german(w) ? /^[a-zäöüß]{3,12}$/i.test(letters(w).join('')) : letters(w).length > 3;
+    code(w) === 'hr' ? letters(w).length > 3 : /^[a-zäöüßáéíóúñ]{3,12}$/i.test(letters(w).join(''));
   // Woher die falschen Antworten kommen: beim Mischen aus demselben Thema, sonst wäre es zu leicht
   const pool = (s, w) => (s.mix ? KIDS.sets.find(x => x !== s && x.lang === s.lang && x.w.includes(w)).w : s.w);
 
@@ -197,7 +200,7 @@ const createKidsGames = KIDS => {
       pick(s.w.filter(canSpell), n).map(w => {
         const parts = letters(w);
         const extra = pick(
-          [...(english(w) || german(w) ? 'aeioumsthy' : 'aeioukmstčšž')].filter(x => !parts.includes(x)),
+          [...({ hr: 'aeioukmstčšž', es: 'aeioumstlr' }[code(w)] || 'aeioumsthy')].filter(x => !parts.includes(x)),
           2
         );
         return {
@@ -232,14 +235,18 @@ const createKidsGames = KIDS => {
   };
   // Selbst geschrieben: Groß und klein, Bindestrich und Apostroph sind egal, „a“ davor darf fehlen oder dazukommen,
   // „die“ darf fehlen, aber nicht falsch sein
-  const bare = t =>
-    plain(t)
+  // Fehlende Akzente im Spanischen gelten nicht als Fehler, die Kinder kennen sie von der Tastatur nicht
+  const bare = t => tidy(plain(t));
+  const noAccents = t => t.normalize('NFD').replace(/\p{M}/gu, '');
+  const tidy = t =>
+    t
       .toLowerCase()
       .replace(/['’]/g, '')
       .replace(/[^\p{L}\p{N}]+/gu, ' ')
       .trim();
   function written(w, typed) {
     const got = bare(typed);
+    if (spanish(w)) return [plain(w), ...KIDS.words[w][2]].some(x => noAccents(tidy(x)) === noAccents(got));
     if (german(w)) return [bare(w), bare(w).replace(article(w), '')].includes(got);
     const ARTICLE = article(w),
       noun = got.replace(ARTICLE, '');
@@ -254,7 +261,8 @@ const createKidsGames = KIDS => {
   const wrongArticle = (w, typed) => german(w) && !written(w, typed) && written(w, bare(typed).replace(article(w), ''));
   // Hilfe nach einem Fehler: die Buchstaben, die vom Anfang an stimmen, und Striche für den Rest
   function hint(w, typed) {
-    const short = t => bare(t).replace(article(w), '').replaceAll(' ', '');
+    const same = spanish(w) ? noAccents : t => t;
+    const short = t => same(bare(t).replace(article(w), '').replaceAll(' ', ''));
     const right = short(w),
       got = short(typed);
     let n = 0,
@@ -267,7 +275,7 @@ const createKidsGames = KIDS => {
   // Alles, was gesprochen wird: [Text, Sprache, w Wort oder s Satz]. Für die Aufnahmen und ihre Prüfung.
   function spoken() {
     const out = [];
-    const hr = (t, k = 's') => out.push([t, english(t) ? 'en' : german(t) ? 'de' : 'hr', k]);
+    const hr = (t, k = 's') => out.push([t, code(t), k]);
     for (const w of Object.keys(KIDS.words)) hr(w, 'w');
     for (const s of KIDS.sets) {
       if (s.frage) for (const w of s.w) hr(KIDS.question(w));
@@ -281,12 +289,12 @@ const createKidsGames = KIDS => {
     for (const s of KIDS.sets) for (const x of s.gaps || []) hr('de:' + x.replace(/[[\]]/g, ''));
     for (const x of [KIDS.science.hello, ...KIDS.science.praise]) hr(x);
     const e = KIDS.english;
-    for (const x of [e.hello, ...e.praise]) hr(x);
+    for (const x of [e.hello, ...e.praise, KIDS.spanish.hello, ...KIDS.spanish.praise]) hr(x);
     for (const s of KIDS.sets)
       if (s.spiele.some(([k]) => k === 'look'))
         for (const c of s.w) for (const w of Object.keys(e.wear)) hr(e.phrase(c, w));
     for (const [ear] of Object.values(KIDS.help)) if (ear) out.push([ear, 'de', 's']);
     return out;
   }
-  return { build, spoken, letters, plain, english, german, shuffle, written, hint, wrongArticle };
+  return { build, spoken, letters, plain, code, english, shuffle, written, hint, wrongArticle };
 };

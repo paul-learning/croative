@@ -4,7 +4,7 @@ self.addEventListener('activate', e => e.waitUntil(clients.claim()));
 self.addEventListener('push', e =>
   e.waitUntil(
     (async () => {
-      let m = { title: 'Zeit für ein bisschen Kroatisch', body: 'Eine kurze Runde reicht.' };
+      let m = { title: 'Zeit für eine kurze Runde', body: 'Pjega wartet schon.' };
       try {
         const r = await fetch('/api/reminder/message', { signal: AbortSignal.timeout(8000) });
         if (r.ok) m = await r.json();

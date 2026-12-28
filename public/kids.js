@@ -1,26 +1,41 @@
 // Bereich für die Kinder: Auswahl oben, Startseite, Spiele und die Verwaltung in den Einstellungen.
 // Bewusst ohne Punkte, Serie, Herzen und Münzen. Falsch tippen kostet nichts, nach zwei Versuchen gibt es einen Tipp.
 // Die Kinder stehen im Lernstand unter S.kids (siehe store.js). Alles andere in S bleibt unberührt.
-// app: { esc, ic, dog, say, hush, beep, state, save, render, go, ownName } aus app.js
+// app: { esc, ic, dog, say, hush, beep, state, save, render, go, ownName, courses, alone } aus app.js
 const createKids = app => {
   const { esc, ic, dog } = app;
-  const { build, plain, english, german, shuffle, written, hint, wrongArticle } = createKidsGames(KIDS);
+  const { build, plain, code, english, shuffle, written, hint, wrongArticle } = createKidsGames(KIDS);
   const $ = s => document.querySelector(s);
   const LONGEST = 8000; // so lange darf eine Aufnahme samt Laden dauern
   const KEY = 'hr-kind'; // nur für diese Sitzung: Ein neuer Start beginnt immer beim eigenen Konto
   const stage = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'kids', hidden: true }));
 
-  const list = () => (app.state().kids || []).filter(k => !k.weg);
+  // Lernt der Erwachsene selbst ohne Lesen (opts.ohne), spielt er dieselben Spiele. Seine Runden stehen auch in S.kids,
+  // unter „ich-“ und der Nummer des Neuanfangs, damit „Von vorn beginnen“ sie mit leert. Er ist aber nie ein Kind.
+  const isSelf = k => k.id.startsWith('ich-');
+  const list = () => (app.state().kids || []).filter(k => !k.weg && !isSelf(k));
+  // make: beim Nachsehen für die Lernübersicht soll kein leerer Eintrag entstehen
+  function self(make = true) {
+    const S = app.state(),
+      id = 'ich-' + (S.epoch || 0);
+    let k = (S.kids ||= []).find(x => x.id === id);
+    if (!k) {
+      k = { id, name: '', liest: false, t: Date.now(), done: {} };
+      if (make) S.kids.push(k);
+    }
+    return k;
+  }
+  const chosen = k => (isSelf(k) ? app.courses() : KIDS.chosen(k));
   const sets = kid => KIDS.sets.filter(s => s.liest === !!kid.liest);
-  // Wer liest, wählt zwischen Kroatisch, Englisch und Sachkunde. Die Wahl merkt sich das Gerät je Kind.
-  const TABS = { hr: 'Kroatisch', en: 'Englisch', sk: 'Sachkunde' };
+  // Welche Fächer es gibt, steht je Kind in den Einstellungen (KIDS.chosen). Welches offen ist, merkt sich das Gerät.
   const LANG = 'hr-kind-sprache-';
   function lang(kid) {
+    const all = chosen(kid);
     try {
       const x = localStorage.getItem(LANG + kid.id);
-      return kid.liest && Object.hasOwn(TABS, x) ? x : 'hr';
+      return all.includes(x) ? x : all[0];
     } catch {
-      return 'hr';
+      return all[0];
     }
   }
   // Eigene englische Wörter aus den Einstellungen als weiteres Set. Jede Runde nimmt acht davon.
@@ -66,7 +81,8 @@ const createKids = app => {
     active = sessionStorage.getItem(KEY);
   } catch {}
   const kidById = id => list().find(k => k.id === id) || null;
-  const kid = () => kidById(active);
+  const child = () => kidById(active);
+  const kid = () => child() || (app.alone() ? self() : null);
   function choose(id) {
     quit();
     active = id || null;
@@ -125,13 +141,12 @@ const createKids = app => {
     const [de, p] = KIDS.words[w];
     if (!p) return `<span class="k-word">${esc(de)}</span>`;
     if (Array.isArray(p)) return KidsArt.wear(...p);
-    if (typeof p === 'number' && english(w)) return `<span class="k-dig">${p}</span>`;
+    if (typeof p === 'number' && code(w) !== 'hr' && reads()) return `<span class="k-dig">${p}</span>`;
     if (typeof p === 'number') return `<span class="k-n n${p}">${'<i>🍎</i>'.repeat(p)}</span>`;
     if (p[0] === '#') return `<span class="k-blob" style="--c:${p}"></span>`;
     if (p[0] === '@') return KidsArt.thing(p.slice(1));
     return `<span class="k-e">${p}</span>`;
   }
-  const code = t => (english(t) ? 'en' : german(t) ? 'de' : 'hr');
   const hr = t => `<b lang="${code(t)}">${esc(plain(t))}</b>`;
   // Taste mit Aktion a und Wert x. label ist nur für Vorlesehilfen und steht nicht auf dem Bildschirm.
   const btn = (a, x, body, c = '', label = '', off = false) =>
@@ -144,17 +159,25 @@ const createKids = app => {
     const all = list();
     return `<label class="who"><span class="sr">Wer übt?</span><select id="who"><option value="">${esc(app.ownName())}</option>${all.map(k => `<option value="${esc(k.id)}" ${k.id === active ? 'selected' : ''}>${esc(k.name)}</option>`).join('')}<option value="+">${all.length ? 'Kinder verwalten' : 'Kind hinzufügen'}</option></select></label>`;
   }
-  function home() {
+  const home = () => `<header>${picker()}</header>${board()}`;
+  // extra: Hinweis über den Spielen, für Erwachsene ohne Lesen
+  function board(extra = '') {
     const k = kid(),
       now = lang(k),
       own = now === 'en' && ownSet(k);
     const all = [...sets(k).filter(s => (s.lang || 'hr') === now), ...(own ? [own] : [])];
-    const tabs = k.liest
-      ? `<div class="k-lang" role="group" aria-label="Fach">${Object.entries(TABS)
-          .map(([x, name]) => btn('lang', x, name))
-          .join('')}</div>`.replace(`data-x="${now}"`, '$& aria-pressed="true"')
-      : '';
-    return `<header>${picker()}</header><main class="k-home"><div class="in"><div class="k-hello"><button data-kid="hello" data-x="" aria-label="Pjega sagt Hallo">${dog('yay')}</button><h1>${{ hr: 'Bok', en: 'Hello', sk: 'Hallo' }[now]}, ${esc(k.name)}!</h1></div>${tabs}<div class="k-isles">${all
+    // Wer noch nicht liest, tippt auf Fahnen statt auf Wörter
+    const subjects = chosen(k);
+    const tab = x =>
+      k.liest ? btn('lang', x, KIDS.subjects[x]) : btn('lang', x, KidsArt.flag(x), 'k-flag', KIDS.subjects[x]);
+    const tabs =
+      subjects.length > 1
+        ? `<div class="k-lang" role="group" aria-label="Fach">${subjects.map(tab).join('')}</div>`.replace(
+            `data-x="${now}"`,
+            '$& aria-pressed="true"'
+          )
+        : '';
+    return `<main class="k-home"><div class="in">${extra}<div class="k-hello"><button data-kid="hello" data-x="" aria-label="Pjega sagt Hallo">${dog('yay')}</button><h1>${{ hr: 'Bok', es: '¡Hola', en: 'Hello', sk: 'Hallo' }[now]}, ${esc(k.name || app.ownName())}!</h1></div>${tabs}<div class="k-isles">${all
       .map(s =>
         btn(
           'play',
@@ -174,13 +197,41 @@ const createKids = app => {
       checked = $('#kid-reads')?.checked;
     return `<p>Eigene Spiele ohne Punkte, Serie und Erinnerung. Oben links wechselst du zwischen dir und den Kindern.</p>${list()
       .map(k => {
-        const own = sets(k),
+        const own = sets(k).filter(s => KIDS.chosen(k).includes(s.lang || 'hr')),
           n = own.filter(s => k.done?.[s.id]).length;
-        return `<div class="k-row"><b>${esc(k.name)}</b><small>${n} von ${own.length} Spielen ausprobiert</small><label class="sw">Kann schon lesen<input type="checkbox" data-kid-reads="${esc(k.id)}" ${k.liest ? 'checked' : ''}></label>${k.liest ? ownForm(k) : ''}${btn('remove', k.id, armed === k.id ? 'Wirklich entfernen? Noch einmal tippen' : 'Entfernen', 'plain')}</div>`;
+        return `<div class="k-row"><b>${esc(k.name)}</b><small>${n} von ${own.length} Spielen ausprobiert</small><label class="sw">Kann schon lesen<input type="checkbox" data-kid-reads="${esc(k.id)}" ${k.liest ? 'checked' : ''}></label>${subjectBoxes(k)}${k.liest ? ownForm(k) : ''}${btn('remove', k.id, armed === k.id ? 'Wirklich entfernen? Noch einmal tippen' : 'Entfernen', 'plain')}</div>`;
       })
       .join(
         ''
       )}<form id="kid-form"><label for="kid-name">Name des Kindes</label><input id="kid-name" maxlength="20" autocomplete="off" value="${esc(typed)}"><label class="sw">Kann schon lesen<input type="checkbox" id="kid-reads" ${checked ? 'checked' : ''}></label><button class="plain">Kind hinzufügen</button><p id="kid-note" role="status">${esc(note)}</p></form>`;
+  }
+  // Fächer dieses Kindes zum Ankreuzen. Eins bleibt immer an.
+  function subjectBoxes(k) {
+    const on = KIDS.chosen(k);
+    const all = Object.entries(KIDS.subjects).filter(([x]) => k.liest || KIDS.noText.includes(x));
+    return `<fieldset class="k-pick"><legend>Fächer</legend>${all
+      .map(
+        ([x, name]) =>
+          `<label><input type="checkbox" data-kid-fach="${x}" data-of="${esc(k.id)}" ${on.includes(x) ? 'checked' : ''} ${on.length === 1 && on[0] === x ? 'disabled' : ''}>${name}</label>`
+      )
+      .join('')}</fieldset>`;
+  }
+  // Für die Seite „Lerninhalte“ in den Einstellungen
+  const subjects = () =>
+    list()
+      .map(k => `<div class="k-row"><b>${esc(k.name)}</b>${subjectBoxes(k)}</div>`)
+      .join('');
+  function pickSubject(el) {
+    const k = kidById(el.dataset.of),
+      x = el.dataset.kidFach;
+    // Was gerade nicht zu sehen ist, weil das Kind noch nicht liest, bleibt gewählt
+    const hidden = (k.fach?.w || Object.keys(KIDS.subjects)).filter(y => !k.liest && !KIDS.noText.includes(y));
+    const before = [...KIDS.chosen(k), ...hidden];
+    change(k.id, {
+      fach: { t: Date.now(), w: el.checked ? [...new Set([...before, x])] : before.filter(y => y !== x) }
+    });
+    app.render();
+    document.querySelector(`[data-kid-fach="${x}"][data-of="${CSS.escape(k.id)}"]`)?.focus();
   }
   // Eigene Wörter: eine Zeile je Wort, „dog = Hund“
   function ownForm(k) {
@@ -236,11 +287,20 @@ const createKids = app => {
     Object.assign(k, x, { t: Date.now() });
     app.save();
   };
-  function add(name, liest) {
-    const now = Date.now();
+  // fach: gewählte Fächer aus der Einrichtung, sonst alle
+  let latest = 0;
+  function add(name, liest, fach) {
+    const now = (latest = Math.max(Date.now(), latest + 1)); // mehrere auf einmal bleiben in ihrer Reihenfolge
     // Mit der Zeit vorne bleiben die Kinder auf jedem Gerät in der Reihenfolge, in der sie angelegt wurden.
     const id = now.toString(36) + Math.random().toString(36).slice(2, 6);
-    (app.state().kids ||= []).push({ id, name, liest, t: now, done: {} });
+    (app.state().kids ||= []).push({
+      id,
+      name,
+      liest,
+      t: now,
+      done: {},
+      ...(fach ? { fach: { t: now, w: fach } } : {})
+    });
     app.save();
   }
 
@@ -481,7 +541,7 @@ const createKids = app => {
         return `<div class="k-pic">${img(s.word)}</div>${pic ? `<p class="k-ask">${esc(de)}</p>` : ''}${
           s.hit
             ? `<p class="k-text">${ear('Vorlesen')}${hr(s.word)}</p>${next()}`
-            : `${help}<form class="k-write"><input id="k-word" lang="${code(s.word)}" aria-label="${english(s.word) ? 'Englisches Wort' : 'Wort'}" maxlength="80" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" value="${esc(s.typed || '')}"><button class="cta">Fertig</button></form>`
+            : `${help}<form class="k-write"><input id="k-word" lang="${code(s.word)}" aria-label="${{ en: 'Englisches Wort', es: 'Spanisches Wort' }[code(s.word)] || 'Wort'}" maxlength="80" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" value="${esc(s.typed || '')}"><button class="cta">Fertig</button></form>`
         }`;
       },
       ask: s => (s.hit || s.misses > 1 ? s.word : ''),
@@ -783,7 +843,7 @@ const createKids = app => {
     const s = (g.s = { t: 'end' });
     draw();
     app.beep(true);
-    const praise = g.set.lang === 'en' ? KIDS.english.praise : g.set.lang === 'sk' ? KIDS.science.praise : KIDS.praise;
+    const { praise } = { en: KIDS.english, es: KIDS.spanish, sk: KIDS.science }[g.set.lang] || KIDS;
     later(s, 400, () => speak(praise[(Math.random() * praise.length) | 0]));
   }
   function quit() {
@@ -800,7 +860,7 @@ const createKids = app => {
     if (!g) return void (stage.innerHTML = '');
     const s = g.s;
     if (s.t === 'end') {
-      stage.innerHTML = `<main class="k-end"><div class="conf" aria-hidden="true">${Array.from({ length: 24 }, (_, i) => `<i style="left:${i * 4.2}%;--d:${((i * 7) % 10) / 10}s;--c:${['#ffd21f', '#d7263d', '#fff', '#8fd0dc'][i % 4]}"></i>`).join('')}</div><div class="in">${dog('yay')}${reads() ? `<h1>${{ en: 'Well done!', sk: 'Super gemacht!' }[g.set.lang] || 'Bravo!'}</h1><p>Das hast du gut gemacht.</p>` : ''}<div class="k-two"><button class="cta alt" data-kid="play" data-x="${g.set.id}" aria-label="Noch einmal spielen">${ic.loop}${reads() ? 'Noch einmal' : ''}</button><button class="cta" data-kid="quit" aria-label="Zur Auswahl">${reads() ? 'Fertig' : ic.ok}</button></div></div></main>`;
+      stage.innerHTML = `<main class="k-end"><div class="conf" aria-hidden="true">${Array.from({ length: 24 }, (_, i) => `<i style="left:${i * 4.2}%;--d:${((i * 7) % 10) / 10}s;--c:${['#ffd21f', '#d7263d', '#fff', '#8fd0dc'][i % 4]}"></i>`).join('')}</div><div class="in">${dog('yay')}${reads() ? `<h1>${{ en: 'Well done!', es: '¡Muy bien!', sk: 'Super gemacht!' }[g.set.lang] || 'Bravo!'}</h1><p>Das hast du gut gemacht.</p>` : ''}<div class="k-two"><button class="cta alt" data-kid="play" data-x="${g.set.id}" aria-label="Noch einmal spielen">${ic.loop}${reads() ? 'Noch einmal' : ''}</button><button class="cta" data-kid="quit" aria-label="Zur Auswahl">${reads() ? 'Fertig' : ic.ok}</button></div></div></main>`;
       return;
     }
     const top = stage.querySelector('main')?.scrollTop || 0;
@@ -813,13 +873,16 @@ const createKids = app => {
   }
 
   // ---------- Eingaben ----------
+  const greet = () =>
+    speak({ hr: 'bok', es: KIDS.spanish.hello, en: KIDS.english.hello, sk: KIDS.science.hello }[lang(kid())]);
   const DO = {
-    hello: () => speak({ hr: 'bok', en: KIDS.english.hello, sk: KIDS.science.hello }[lang(kid())]),
+    hello: () => greet(),
     lang(x) {
       try {
-        localStorage.setItem(LANG + active, x);
+        localStorage.setItem(LANG + kid().id, x);
       } catch {}
       app.render();
+      if (!kid().liest) greet(); // die Begrüßung sagt, welche Sprache das ist
     },
     play: x => start(x),
     quit() {
@@ -859,7 +922,8 @@ const createKids = app => {
       const manage = el.value === '+';
       choose(manage ? null : el.value);
       app.go(manage ? 'mehr/kinder' : 'lernen');
-    } else if (el.dataset.kidReads) {
+    } else if (el.dataset.kidFach) pickSubject(el);
+    else if (el.dataset.kidReads) {
       change(el.dataset.kidReads, { liest: el.checked });
       app.render();
     }
@@ -886,5 +950,17 @@ const createKids = app => {
     note = '';
   });
 
-  return { kid, busy: () => !!g, picker, home, settings, quit, disarm: () => (armed = null) };
+  return {
+    kid: child,
+    self,
+    add,
+    busy: () => !!g,
+    picker,
+    home,
+    board,
+    settings,
+    subjects,
+    quit,
+    disarm: () => (armed = null)
+  };
 };

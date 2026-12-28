@@ -1,4 +1,4 @@
-{"id":"/","name":"Kroatisch lernen","short_name":"Kroatisch","description":"Spielerischer Kroatischkurs auf Deutsch","lang":"de","start_url":"/","scope":"/","display":"standalone","background_color":"#ffd21f","theme_color":"#ffd21f","icons":[
+{"id":"/","name":"Kroatisch lernen","short_name":"Kroatisch","description":"Spielerischer Kroatisch- und Spanischkurs auf Deutsch","lang":"de","start_url":"/","scope":"/","display":"standalone","background_color":"#ffd21f","theme_color":"#ffd21f","icons":[
 {"src":"/icon-192.png","sizes":"192x192","type":"image/png"},
 {"src":"/icon-512.png","sizes":"512x512","type":"image/png"},
 {"src":"/icon-maskable.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]}

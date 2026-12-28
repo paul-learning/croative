@@ -10,13 +10,13 @@ d = os.path.join(sys.argv[1], '')
 c = so.OfflineTtsSupertonicModelConfig(**{k: d + k + '.int8.onnx' for k in ('duration_predictor', 'text_encoder', 'vector_estimator', 'vocoder')},
                                        tts_json=d + 'tts.json', unicode_indexer=d + 'unicode_indexer.bin', voice_style=d + 'voice.bin')
 tts = so.OfflineTts(so.OfflineTtsConfig(model=so.OfflineTtsModelConfig(supertonic=c, num_threads=4)))
-VOICE = {'w': 0, 'Mama': 4, 'Ivana': 1, 'Marko': 5, 'Kellner': 8}  # 0-4 Frauen, 5-9 Männer
+VOICE = {'w': 0, 'Mama': 4, 'Ivana': 1, 'Marko': 5, 'Kellner': 8, 'Lucía': 1, 'Marta': 4, 'Pablo': 5, 'Camarero': 8}  # 0-4 Frauen, 5-9 Männer
 src = open(root + '/audio.js', encoding='utf-8').read()
 index = json.loads(src[src.index('{'):src.rindex('}') + 1])
 for i, x in enumerate(todo):
     g = so.GenerationConfig()
     g.sid, g.speed, g.num_steps, g.extra = VOICE.get(x['k'], (3, 5)[i % 2]), .85 if x['k'] == 'w' else .92, 12, {'lang': x.get('lang', 'hr')}
-    text = x['t'].removeprefix('en:').removeprefix('de:').replace('DLRG', 'De-Ell-Err-Geh')  # nur Kennung der Sprache
+    text = x['t'].removeprefix('en:').removeprefix('de:').removeprefix('es:').replace('DLRG', 'De-Ell-Err-Geh')  # nur Kennung der Sprache
     a = tts.generate(text if text[-1] in '.!?' else text + '.', g)
     s, sr = np.array(a.samples, dtype=np.float32), a.sample_rate
     loud = np.abs(s) > .012

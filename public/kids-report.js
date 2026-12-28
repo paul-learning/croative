@@ -1,5 +1,6 @@
-// Lernübersicht der Kinder in der Verwaltung: was sie spielen, wie lange, was klappt und was noch Übung braucht.
+// Lernübersicht in den Einstellungen: was die Kinder spielen, wie lange, was klappt und was noch Übung braucht.
 // Wertet kid.log aus, die Form steht in store.js. Gefüllt wird es in kids.js. Die Kinder sehen davon nichts.
+// Den Lernstand des Erwachsenen selbst zeigt own-report.js.
 const createKidsReport = (KIDS, { esc, limit = 500, details = 80, render } = {}) => {
   // Was eine Aufgabe übt. Karten ansehen, Paare finden, Häuser merken und Knochen zählen sind nicht dabei:
   // Dort kann man nichts falsch machen oder es geht ums Gedächtnis.
@@ -13,10 +14,10 @@ const createKidsReport = (KIDS, { esc, limit = 500, details = 80, render } = {})
     ['Wörter schreiben', ['spell', 'write']],
     ['Sätze bauen', ['sentence']]
   ];
-  const LANGS = { hr: 'Kroatisch', en: 'Englisch', sk: 'Sachkunde' };
+  const LANGS = KIDS.subjects;
   const skillOf = k => SKILLS.findIndex(([, kinds]) => kinds.includes(k));
   const skillName = (i, lang) => SKILLS[i][0].replace('§', LANGS[lang]);
-  const plain = t => t.replace(/^(en|de):/, '').trim();
+  const plain = t => t.replace(/^(en|es|de):/, '').trim();
 
   const setOf = id =>
     id === 'own' ? { id, title: 'Eigene Wörter', lang: 'en', liest: true } : KIDS.sets.find(s => s.id === id);
@@ -170,30 +171,30 @@ const createKidsReport = (KIDS, { esc, limit = 500, details = 80, render } = {})
     }${once.length ? `<h3>Einmal falsch</h3>${more(once.map(word), 5, 'einmal falsch')}` : ''}${missing}`;
   }
 
-  function view(all) {
-    const kids = (all || []).filter(k => !k.weg),
-      now = Date.now();
-    if (!kids.length) return '<p>Noch kein Kind angelegt. Das geht in den Einstellungen unter „Kinder“.</p>';
-    const kid = kids.find(k => k.id === kidId) || kids[0];
-    // Englisch und Sachkunde gibt es nur für Kinder, die lesen, oder wenn schon etwas davon gespielt wurde
-    const both = kid.liest || ['en', 'sk'].some(x => summary(kid, x, now).played.length > 0);
-    const shown = both ? lang || latest(kid) : 'hr';
+  // Auswertung einer Person ohne Kopf. self: der Erwachsene selbst, der ohne Lesen spielt
+  function body(kid, self) {
+    const now = Date.now();
+    // Die Fächer, die das Kind sieht, und was es früher schon gespielt hat
+    const langs = Object.keys(LANGS).filter(
+      x => KIDS.chosen(kid).includes(x) || summary(kid, x, now).played.length > 0
+    );
+    const shown = [lang, latest(kid)].find(x => langs.includes(x)) || langs[0];
     const r = summary(kid, shown, now);
-    const other = Object.keys(both ? LANGS : {})
+    const other = langs
       .filter(x => x !== shown)
       .map(x => [x, summary(kid, x, now).practise.length])
       .filter(([, n]) => n);
     const code = `lang="${shown === 'sk' ? 'de' : shown}"`;
-    const head = `<div id="report">${
-      kids.length > 1
+    const head =
+      langs.length > 1
         ? choice(
-            'rkid',
-            kids.map(k => [k.id, k.name]),
-            kid.id
+            'rlang',
+            langs.map(x => [x, LANGS[x]]),
+            shown
           )
-        : `<h2>${esc(kid.name)}</h2>`
-    }${both ? choice('rlang', Object.entries(LANGS), shown) : ''}`;
-    if (!r.played.length) return `${head}<p class="empty">Hier hat ${esc(kid.name)} noch nichts gespielt.</p></div>`;
+        : '';
+    if (!r.played.length)
+      return `${head}<p class="empty">Hier ${self ? 'hast du' : `hat ${esc(kid.name)}`} noch nichts gespielt.</p>`;
     const word = x =>
       `<li><b ${code}>${esc(x.w)}</b>${x.de ? ` ${esc(x.de)}` : ''}${x.skills ? `<small>${esc(x.skills.map(s => `${s.name}: ${s.wrong} von ${s.n} Mal falsch`).join(', '))}</small>` : ''}</li>`;
     return `${head}
@@ -205,7 +206,7 @@ const createKidsReport = (KIDS, { esc, limit = 500, details = 80, render } = {})
       r.since
         ? `Zeiten und Ergebnisse gibt es seit ${new Date(r.since).toLocaleDateString('de-DE')}.`
         : 'Zeiten und Ergebnisse erscheinen ab der nächsten Runde.'
-    }${kid.log?.length > details ? ` Bei den Ergebnissen zählen die letzten ${details} Runden.` : ''} Spielst du selbst im Profil deines Kindes, zählt das mit.</p>
+    }${kid.log?.length > details ? ` Bei den Ergebnissen zählen die letzten ${details} Runden.` : ''}${self ? '' : ' Spielst du selbst im Profil deines Kindes, zählt das mit.'}</p>
     <h2>Noch üben</h2>${toPractise(r, word)}${other.map(([x, n]) => `<p class="note">${x === 'sk' ? 'In' : 'Auf'} ${LANGS[x]} gibt es ${n === 1 ? (x === 'sk' ? 'eine Aufgabe' : 'ein Wort') : `${n} ${x === 'sk' ? 'Aufgaben' : 'Wörter'}`} zum Üben, oben umschalten.</p>`).join('')}
     ${r.solid.length ? `<h2>Sitzt schon</h2><p class="note">Zuletzt zweimal nacheinander ohne Fehler.</p>${more(r.solid.map(word), 10, 'sitzen')}` : ''}
     ${
@@ -233,7 +234,14 @@ const createKidsReport = (KIDS, { esc, limit = 500, details = 80, render } = {})
       .join(
         ''
       )}</ul>${r.fresh.length ? `<p class="note">Noch nicht gespielt: ${esc(r.fresh.map(x => x.title).join(', '))}</p>` : ''}
-    ${r.recent.length ? `<h2>Letzte Runden</h2><ul>${r.recent.map(x => line(x.title, join(day(x.t, now), time(x.d), first(x), !x.e && 'abgebrochen'))).join('')}</ul>` : ''}</div>`;
+    ${r.recent.length ? `<h2>Letzte Runden</h2><ul>${r.recent.map(x => line(x.title, join(day(x.t, now), time(x.d), first(x), !x.e && 'abgebrochen'))).join('')}</ul>` : ''}`;
+  }
+  // me: { id, name, view } der Erwachsene selbst. Kinder stehen vorn, denn wegen ihnen schaut man meistens hier hinein.
+  function view(all, me) {
+    const people = [...(all || []).filter(k => !k.weg), me],
+      one = people.find(k => k.id === kidId) || people[0];
+    const names = people.map(k => [k.id, k.name]);
+    return `<div id="report">${people.length > 1 ? choice('rkid', names, one.id) : ''}${one === me ? me.view() : body(one)}</div>`;
   }
   if (typeof document !== 'undefined')
     document.addEventListener('click', e => {
@@ -243,5 +251,5 @@ const createKidsReport = (KIDS, { esc, limit = 500, details = 80, render } = {})
       else lang = d.rlang;
       render();
     });
-  return { summary, view, SKILLS };
+  return { summary, view, body, SKILLS };
 };

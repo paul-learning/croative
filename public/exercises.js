@@ -1,5 +1,6 @@
 // Übungen: baut aus dem Kurs die Aufgaben einer Runde und bewertet Antworten.
-// Wie logic.js ohne Bildschirm und Netz. createExercises(COURSE) liefert die Funktionen für diesen Kurs.
+// Wie logic.js ohne Bildschirm und Netz. createExercises(COURSE, lang) liefert die Funktionen für diesen Kurs.
+// „hr“ heißt hier überall der Text in der Sprache des Kurses, auch im Spanischkurs.
 //
 // Eine Aufgabe hat immer t (Art) und meist hr und de. Die Arten:
 //   intro  neue Wörter ansehen         w: Wörter
@@ -9,8 +10,8 @@
 //   type   Wort schreiben              ok, key
 //   match  Paare finden                p: Paare, R: Reihenfolge rechts, got: gefundene
 //   dialog Gespräch hören, q Frage dazu
-// m ist die Richtung: hd Kroatisch lesen, lh Kroatisch hören, dh ins Kroatische.
-const createExercises = COURSE => {
+// m ist die Richtung: hd Fremdsprache lesen, lh hören, dh aus dem Deutschen übersetzen.
+const createExercises = (COURSE, lang = 'hr') => {
   const shuffle = a => {
     a = [...a];
     for (let i = a.length - 1; i > 0; i--) {
@@ -26,15 +27,19 @@ const createExercises = COURSE => {
   const WORDS = {};
   for (const l of LESSONS) for (const [h, d] of l.w) WORDS[h] = { hr: h, de: d, l };
 
-  const dueWords = (S, today) => Object.keys(S.srs).filter(h => WORDS[h] && Logic.isDue(S.srs[h], today));
+  // Wiederholungsplan eines Wortes und alle schon gelernten Wörter dieses Kurses
+  const entry = (S, h) => S.srs[Logic.keyOf(lang, h)];
+  const known = S => Object.keys(WORDS).filter(h => entry(S, h));
+  const dueWords = (S, today) => known(S).filter(h => Logic.isDue(entry(S, h), today));
 
   const norm = s =>
     s
       .toLowerCase()
-      .replace(/[.,!?;:„“"']/g, '')
+      .replace(/[.,!?¿¡;:„“"']/g, '')
       .replace(/\s+/g, ' ')
       .trim();
-  const flat = s => norm(s).replace(/[čć]/g, 'c').replace(/š/g, 's').replace(/ž/g, 'z').replace(/đ/g, 'd');
+  // Ohne Häkchen und Akzente
+  const flat = s => norm(s).normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd');
   const PRON = new Set([
     'ja',
     'ti',
@@ -53,7 +58,13 @@ const createExercises = COURSE => {
     'das',
     'jako',
     'vrlo',
-    'sehr'
+    'sehr',
+    'yo',
+    'tú',
+    'él',
+    'ella',
+    'usted',
+    'muy'
   ]);
   function choice(h, m) {
     // m: hd lesen, lh hören, dh ins Kroatische
@@ -74,22 +85,21 @@ const createExercises = COURSE => {
     };
   }
   const typed = h => ({ t: 'type', hr: h, de: WORDS[h].de, ok: [h], key: h });
+  const tokens = s => s.replace(/[.,!?¿¡]/g, '').split(' ');
   function bank(s, m, pool) {
     // m: hd, lh (hören → Deutsch), dh
     const i = m === 'dh' ? 0 : 1,
       x = s[2] || {},
-      tok = s[i].replace(/[.,!?]/g, '').split(' '),
+      tok = tokens(s[i]),
       have = new Set(tok.map(norm));
-    const extra = [...new Set(pool.flatMap(p => p[i].replace(/[.,!?]/g, '').split(' ')))].filter(
-      t => !have.has(norm(t)) && !PRON.has(norm(t))
-    );
+    const extra = [...new Set(pool.flatMap(p => tokens(p[i])))].filter(t => !have.has(norm(t)) && !PRON.has(norm(t)));
     return {
       t: 'bank',
       m,
       hr: s[0],
       de: s[1],
       tiles: shuffle([...tok, ...pick(extra, Math.min(3, Math.max(2, 7 - tok.length)))]),
-      ok: [s[i], ...((i ? x.de : x.hr) || [])]
+      ok: [s[i], ...((i ? x.de : x[lang]) || [])]
     };
   }
   const gap = g => ({
@@ -179,18 +189,19 @@ const createExercises = COURSE => {
         ...pick(g, 2).map(gap)
       ]);
     }
-    const known = Object.keys(S.srs).filter(h => WORDS[h]),
+    const all = known(S),
+      box = h => entry(S, h)[0],
       q = dueWords(S, today),
-      rest = known.filter(h => !q.includes(h)).sort((a, b) => S.srs[a][0] - S.srs[b][0]);
+      rest = all.filter(h => !q.includes(h)).sort((a, b) => box(a) - box(b));
     const ws = shuffle([...shuffle(q), ...rest].slice(0, kind === 'o' ? 7 : 9)),
       sp = LESSONS.filter(l => S.done[l.id]).flatMap(l => l.s),
       ss = pick(sp, kind === 'o' ? 5 : 3);
     if (kind === 'o') return shuffle([...ws.map(h => choice(h, 'lh')), ...ss.map(s => bank(s, 'lh', sp))]);
     return [
       ...ws.map(h =>
-        S.srs[h][0] < 2 ? choice(h, Math.random() < 0.6 ? 'lh' : 'hd') : S.srs[h][0] < 4 ? choice(h, 'dh') : typed(h)
+        box(h) < 2 ? choice(h, Math.random() < 0.6 ? 'lh' : 'hd') : box(h) < 4 ? choice(h, 'dh') : typed(h)
       ),
-      ...(known.length > 4 ? [match(known)] : []),
+      ...(all.length > 4 ? [match(all)] : []),
       ...ss.map((s, i) => bank(s, i % 2 ? 'dh' : 'lh', sp))
     ];
   }
@@ -204,7 +215,10 @@ const createExercises = COURSE => {
     if (s.t === 'type') {
       if (s.ok.some(o => norm(o) === norm(answer))) return { ok: true, hint: '' };
       const almost = s.ok.some(o => flat(o) === flat(answer));
-      return { ok: almost, hint: almost ? 'Richtig. Achte noch auf die Häkchen:' : '' };
+      return {
+        ok: almost,
+        hint: almost ? `Richtig. Achte noch auf die ${lang === 'hr' ? 'Häkchen' : 'Akzente'}:` : ''
+      };
     }
     return { ok: answer === s.a, hint: '' };
   }
@@ -215,5 +229,5 @@ const createExercises = COURSE => {
     return c;
   }
 
-  return { WORDS, norm, pick, dueWords, build, judge, repeat };
+  return { WORDS, norm, pick, known, entry, dueWords, build, judge, repeat };
 };

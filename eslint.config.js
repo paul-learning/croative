@@ -4,6 +4,7 @@ const globals = require('globals');
 // Die Dateien in public/ sind klassische Skripte. Jede legt genau einen Namen für die anderen an.
 const PAGE = {
   COURSE: 'readonly',
+  COURSE_ES: 'readonly',
   AUDIO: 'readonly',
   Store: 'readonly',
   Logic: 'readonly',
@@ -13,6 +14,8 @@ const PAGE = {
   KidsArt: 'readonly',
   createKidsGames: 'readonly',
   createKidsReport: 'readonly',
+  createOwnReport: 'readonly',
+  createSetup: 'readonly',
   createKids: 'readonly'
 };
 const DEFINES = '^(' + Object.keys(PAGE).join('|') + ')$';
@@ -39,6 +42,6 @@ module.exports = [
   { files: ['public/sw.js'], languageOptions: { globals: globals.serviceworker } },
   {
     files: ['test/app.test.js', 'test/kids-app.test.js', 'test/accounts-app.test.js', 'test/kids-report.test.js'],
-    languageOptions: { globals: { ...globals.browser, COURSE: 'readonly', KIDS: 'readonly' } }
+    languageOptions: { globals: { ...globals.browser, COURSE: 'readonly', COURSE_ES: 'readonly', KIDS: 'readonly' } }
   }
 ];

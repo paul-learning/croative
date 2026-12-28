@@ -53,6 +53,18 @@ test('still, wenn an dem Tag schon geübt wurde', async () => {
   await r.tick(at('2026-12-27T18:00:00Z'));
   assert.equal(sent.length, 1);
 });
+test('still auch nach einer eigenen Runde ohne Lesen, aber nicht nach einer Runde der Kinder', async () => {
+  const played = (id, e = 1) => ({ kids: [{ id, log: [{ t: +at('2026-12-26T09:00:00Z'), e }] }] });
+  for (const [state, n] of [
+    [played('ich-0'), 0],
+    [played('ich-0', 0), 1],
+    [played('m1abc'), 1]
+  ]) {
+    const { r, sent } = setup('19:00', state);
+    await r.tick(at('2026-12-26T18:00:00Z'));
+    assert.equal(sent.length, n);
+  }
+});
 test('nach langem Ausfall nicht mitten in der Nacht', async () => {
   const { r, sent } = setup();
   await r.tick(at('2026-12-26T22:30:00Z'));
@@ -183,4 +195,17 @@ test('Text: Serie, fällige Wörter und schon geübt', async t => {
   assert.match(a.body, /^2 Wörter/);
   assert.match((await m({ days: { '2026-12-26': xp } })).title, /geschafft/);
   assert.match((await m({})).title, /Kroatisch/);
+  // Ohne Lesen gibt es weder Serie noch Wiederholungen
+  const alone = await m({
+    days: { '2026-12-24': xp, '2026-12-25': xp },
+    srs: { bok: [1, '2026-12-20', 1], dan: [1, '2026-12-20', 1] },
+    opts: { ohne: true }
+  });
+  assert.match(alone.title, /Kroatisch/);
+  assert.match(alone.body, /Pjega/);
+  // Nur Wörter der gewählten Sprache zählen
+  const srs = { bok: [1, '2026-12-20', 1], 'es:hola': [1, '2026-12-20', 1], 'es:sí': [1, '2026-12-20', 1] };
+  const es = await m({ srs, opts: { courses: ['es'] } });
+  assert.match(es.title, /Spanisch/);
+  assert.match(es.body, /^2 Wörter/);
 });

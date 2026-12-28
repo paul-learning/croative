@@ -4,11 +4,21 @@ const fs = require('node:fs');
 const path = require('node:path');
 const kurs = require('./kurs.js');
 
-const { COURSE, AUDIO, KIDS, createKidsGames } = kurs(
-  ['course.js', 'audio.js', 'kids-course.js', 'kids-english.js', 'kids-science.js', 'kids-games.js'],
-  ['COURSE', 'AUDIO', 'KIDS', 'createKidsGames']
+const { COURSE, COURSE_ES, AUDIO, KIDS, Logic, createKidsGames } = kurs(
+  [
+    'course.js',
+    'course-es.js',
+    'audio.js',
+    'logic.js',
+    'kids-course.js',
+    'kids-english.js',
+    'kids-science.js',
+    'kids-spanish.js',
+    'kids-games.js'
+  ],
+  ['COURSE', 'COURSE_ES', 'AUDIO', 'KIDS', 'Logic', 'createKidsGames']
 );
-// Text → { u: Tonpaket, t: Text, k: 'w' Wort, 's' Satz oder Name der Stimme, lang: 'de' oder 'en', fehlt bei Kroatisch }
+// Text → { u: Tonpaket, t: Text, k: 'w' Wort, 's' Satz oder Name der Stimme, lang: 'de', 'en' oder 'es', fehlt bei Kroatisch }
 const texts = new Map();
 const errors = [];
 const ids = new Set();
@@ -18,28 +28,36 @@ function id(x) {
   if (ids.has(x)) errors.push('doppelte id ' + x);
   ids.add(x);
 }
-const text = (u, t, k) => texts.has(t) || texts.set(t, { u: u.id, t, k });
-
-for (const u of COURSE) {
-  id(u.id);
-  id(u.d.id);
-  if (u.d.id !== u.id + 'd') errors.push(`Das Gespräch in ${u.id} muss ${u.id}d heißen`);
-  for (const l of u.lessons) {
-    id(l.id);
-    if (l.w.length < 6 || l.s.length < 5 || l.g.length < 3) errors.push('zu wenig Inhalt in ' + l.id);
-    for (const [word] of l.w) {
-      if (words.has(word)) errors.push('doppeltes Wort ' + word);
-      words.add(word);
-      text(u, word, 'w');
-    }
-    for (const s of l.s) text(u, s[0], 's');
-    for (const [sentence, answer] of l.g) {
-      if (!sentence.includes('___')) errors.push('Lücke fehlt: ' + sentence);
-      text(u, sentence.replace('___', answer), 's');
-    }
-  }
-  for (const [voice, line] of u.d.lines) text(u, line, voice);
+function text(lang, u, t, k) {
+  const key = Logic.keyOf(lang, t);
+  if (!texts.has(key)) texts.set(key, { u: u.id, t: key, k, ...(lang === 'hr' ? {} : { lang }) });
 }
+
+for (const [lang, units] of [
+  ['hr', COURSE],
+  ['es', COURSE_ES]
+])
+  for (const u of units) {
+    id(u.id);
+    id(u.d.id);
+    if (u.d.id !== u.id + 'd') errors.push(`Das Gespräch in ${u.id} muss ${u.id}d heißen`);
+    for (const l of u.lessons) {
+      id(l.id);
+      if (l.w.length < 6 || l.s.length < 5 || l.g.length < 3) errors.push('zu wenig Inhalt in ' + l.id);
+      for (const [word] of l.w) {
+        const key = Logic.keyOf(lang, word);
+        if (words.has(key)) errors.push('doppeltes Wort ' + key);
+        words.add(key);
+        text(lang, u, word, 'w');
+      }
+      for (const s of l.s) text(lang, u, s[0], 's');
+      for (const [sentence, answer] of l.g) {
+        if (!sentence.includes('___')) errors.push('Lücke fehlt: ' + sentence);
+        text(lang, u, sentence.replace('___', answer), 's');
+      }
+    }
+    for (const [voice, line] of u.d.lines) text(lang, u, line, voice);
+  }
 
 for (const s of KIDS.sets) {
   id(s.id);
@@ -50,7 +68,7 @@ for (const s of KIDS.sets) {
 }
 for (const [t, lang, k] of createKidsGames(KIDS).spoken())
   if (!texts.has(t)) {
-    const u = lang === 'en' ? 'englisch' : t.startsWith('de:') ? 'sachkunde' : 'kinder';
+    const u = { en: 'englisch', es: 'spanisch' }[lang] || (t.startsWith('de:') ? 'sachkunde' : 'kinder');
     texts.set(t, { u, t, k, ...(lang === 'hr' ? {} : { lang }) });
   }
 

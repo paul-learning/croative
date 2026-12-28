@@ -7,7 +7,14 @@ async function signIn(page, name, password) {
   await page.fill('#n', name);
   await page.fill('#p', password);
   await page.click('button');
-  await page.waitForSelector('#go-mehr');
+  // Gäste richten sich beim ersten Anmelden ein
+  await page.waitForSelector('#go-mehr, #setup-skip');
+  if (await page.locator('#setup-skip').count()) {
+    await page.click('#setup-skip');
+    await page.click('#setup-skip');
+    await page.click('#setup-done');
+    await page.waitForSelector('#go-mehr');
+  }
 }
 const message = (page, id, text) => page.locator(id).filter({ hasText: text }).waitFor();
 
@@ -45,22 +52,16 @@ test('Passwort ändern, Gast anlegen, als Gast anmelden, Gast entfernen', async 
   await menu(page, 'konto');
   await page.click('#logout');
   await signIn(page, 'luka', 'zweites-passwort');
+  await menu(page, 'konto');
   await page.getByText('Angemeldet als luka').waitFor();
   await page.waitForLoadState('networkidle');
   assert.equal(await page.locator('#pw').innerHTML(), '', 'Gäste ändern kein Passwort');
   await page.click('#m-back');
   await page.locator('#m-konto').waitFor();
-  assert.equal(
-    await page.locator('#m-gaeste, #m-version, #m-uebersicht').count(),
-    0,
-    'Gäste sehen die Verwaltung nicht'
-  );
+  assert.equal(await page.locator('#m-gaeste, #m-version').count(), 0, 'Gäste sehen die Verwaltung nicht');
   await page.evaluate(() => (location.hash = 'mehr/gaeste'));
   await page.waitForTimeout(200);
   assert.equal(await page.locator('#gast').count(), 0, 'auch nicht über die Adresse');
-  await page.evaluate(() => (location.hash = 'mehr/uebersicht'));
-  await page.waitForTimeout(200);
-  assert.ok(!(await page.locator('#app').innerText()).includes('Noch kein Kind angelegt'));
 
   await menu(page, 'konto');
   await page.click('#logout');
@@ -119,6 +120,7 @@ test('zweiter offener Tab gibt seinen Stand nicht an den Gast weiter', async t =
   await menu(other, 'lernen');
   await page.click('#logout');
   await signIn(page, 'luka', 'gast-passwort');
+  await menu(page, 'konto');
   await page.getByText('Angemeldet als luka').waitFor();
   await other.click('#goal-60'); // speichert, obwohl inzwischen der Gast angemeldet ist
   await menu(other, 'konto');
@@ -148,6 +150,7 @@ test('auch ein Tab, der den Server nie erreicht hat, gibt nichts an den Gast wei
   await menu(page, 'konto');
   await page.click('#logout');
   await signIn(page, 'luka', 'gast-passwort');
+  await menu(page, 'konto');
   await page.getByText('Angemeldet als luka').waitFor();
   await other.unroute('**/api/progress');
   await other.evaluate(() => window.dispatchEvent(new Event('online')));
@@ -167,4 +170,188 @@ test('Gastzugänge: nach einem Netzfehler geht es mit einem Tipp weiter', async 
   await page.unroute('**/api/guests');
   await again.click();
   await page.waitForSelector('#guest-name');
+});
+
+// Legt den Gast marta an und meldet ihn an, bis zum ersten Schritt der Einrichtung
+async function newGuest(t) {
+  const app = await openApp(t);
+  const { page } = app;
+  assert.equal(await page.locator('.langs').count(), 0, 'ohne Auswahl bleibt alles wie bisher');
+  await menu(page, 'kinder');
+  await page.fill('#kid-name', 'Mia');
+  await page.click('#kid-form button');
+  await app.saved(s => s.kids.length);
+  await menu(page, 'gaeste');
+  await page.fill('#guest-name', 'marta');
+  await page.fill('#guest-pw', 'gast-passwort');
+  await page.click('#guest-go');
+  await message(page, '#guest-msg', 'Angelegt');
+  await menu(page, 'konto');
+  await page.click('#logout');
+  await page.fill('#n', 'marta');
+  await page.fill('#p', 'gast-passwort');
+  await page.click('button');
+  await page.getByRole('heading', { name: 'Hallo, Marta!' }).waitFor();
+  const state = async () => {
+    await page.waitForLoadState('networkidle');
+    return (await page.evaluate(async () => (await fetch('/api/progress')).json())).state;
+  };
+  return { ...app, state };
+}
+
+test('Einrichtung: eigene Inhalte, Kinder mit Fächern, Hinweis, später ändern', async t => {
+  const { page, errors, state } = await newGuest(t);
+  assert.ok(await page.locator('#setup-next').isDisabled(), 'erst etwas auswählen oder überspringen');
+  await page.check('#c-es');
+  await page.click('#setup-next');
+  await page.click('#kids-2');
+  await page.fill('#setup-name-0', 'Lea');
+  await page.check('#reads-0-ja');
+  await page.uncheck('#fach-0-sk');
+  await page.uncheck('#fach-1-hr');
+  assert.ok(await page.locator('#fach-1-es').isDisabled(), 'ein Fach bleibt immer an');
+  assert.equal(await page.locator('#fach-1-en').count(), 0, 'Englisch nur für Kinder, die lesen');
+  await page.click('#kids-0');
+  await page.click('#kids-2');
+  assert.equal(await page.inputValue('#setup-name-0'), 'Lea', 'Eingetipptes bleibt');
+  await page.click('#setup-next');
+  await page.getByText('Die Inhalte sind mit KI erstellt.').waitFor();
+  await page.click('#setup-back');
+  assert.equal(await page.inputValue('#setup-name-0'), 'Lea', 'auch beim Zurückgehen');
+  await page.click('#setup-next');
+  await page.click('#setup-done');
+  await page.getByText('¡Hola! Ich bin Pjega.').waitFor();
+  assert.equal(await page.title(), 'Spanisch lernen');
+  assert.deepEqual(await page.locator('#who option').allInnerTexts(), ['Marta', 'Lea', 'Kind 2', 'Kinder verwalten']);
+  const s = await state();
+  assert.deepEqual([s.opts.courses, s.opts.setup, s.opts.ohne], [['es'], 'fertig', false]);
+  assert.deepEqual(
+    s.kids.map(k => [k.name, k.liest, k.fach.w]),
+    [
+      ['Lea', true, ['hr', 'es', 'en']],
+      ['Kind 2', false, ['es', 'en', 'sk']]
+    ],
+    'Englisch und Sachkunde warten, bis das Kind liest'
+  );
+
+  await page.reload();
+  await page.getByText('¡Hola! Ich bin Pjega.').waitFor(); // wird nicht noch einmal gefragt
+  await menu(page, 'inhalte');
+  await page.getByText('Die Inhalte sind mit KI erstellt.').waitFor();
+  assert.ok(await page.locator('#c-es').isDisabled(), 'eine Sprache bleibt immer an');
+  await page.check('#c-hr');
+  await page.click('#nav-lernen');
+  await page.click('#to-hr');
+  await page.getByText('Bok! Ich bin Pjega.').waitFor();
+  await page.click('#to-es');
+  await page.locator('#n-es1l1').waitFor();
+
+  await menu(page, 'uebersicht');
+  assert.deepEqual(
+    await page.locator('[data-rkid]').allInnerTexts(),
+    ['Lea', 'Kind 2', 'Du'],
+    'nur die eigenen Kinder'
+  );
+  await page.getByRole('button', { name: 'Du', exact: true }).click();
+  const own = await page.locator('#report').innerText();
+  for (const x of ['Letzte 7 Tage', 'Kroatisch', 'Spanisch', '0 von 24'])
+    assert.ok(own.includes(x), x + ' fehlt in: ' + own);
+
+  // Von vorn beginnen löscht den Lernstand, nicht die Auswahl
+  await menu(page, 'konto');
+  await page.click('#reset');
+  await page.click('#reset');
+  await page.locator('#to-es').waitFor();
+  assert.deepEqual(errors, []);
+});
+
+test('Einrichtung überspringen und später nachholen', async t => {
+  const { page, errors, state } = await newGuest(t);
+  await page.click('#setup-skip');
+  // Ein Kind nur mit Sachkunde, das doch noch nicht liest: Fächer bleiben wählbar
+  await page.click('#kids-1');
+  await page.fill('#setup-name-0', 'Tin');
+  await page.check('#reads-0-ja');
+  for (const x of ['hr', 'es', 'en']) await page.uncheck('#fach-0-' + x);
+  await page.check('#reads-0-nein');
+  await page.uncheck('#fach-0-hr');
+  await page.click('#setup-skip');
+  await page.click('#setup-back');
+  assert.equal(await page.inputValue('#setup-name-0'), 'Tin', 'Überspringen verwirft nichts, solange man zurück kann');
+  await page.click('#setup-skip');
+  await page.getByText('Die Inhalte sind mit KI erstellt.').waitFor();
+  await page.click('#setup-done');
+  await page.getByText('Bok! Ich bin Pjega.').waitFor();
+  const skipped = await state();
+  assert.equal(skipped.opts.setup, 'spaeter');
+  assert.deepEqual(skipped.kids, []);
+  await page.reload();
+  await page.click('#setup-start');
+  await page.check('#c-hr');
+  await page.click('#setup-next');
+  await page.click('#setup-next'); // keine Kinder
+  await page.click('#setup-done');
+  await page.waitForSelector('#go-mehr');
+  assert.equal(await page.locator('#setup-start').count(), 0);
+  assert.equal((await state()).opts.setup, 'fertig');
+  assert.deepEqual(errors, []);
+});
+
+test('Erwachsene lernen ohne Lesen: deutlich zu sehen, mit eigener Auswertung und Weg zurück', async t => {
+  const { page, errors, state } = await newGuest(t);
+  await page.check('#c-hr');
+  await page.check('#c-es');
+  await page.check('#mode-ohne');
+  await page.click('#setup-next');
+  await page.click('#setup-next');
+  await page.click('#setup-done');
+  await page.locator('.modus').getByText('Ohne Lesen').waitFor();
+  assert.deepEqual(await page.locator('nav button').allInnerTexts(), ['Spielen', 'Erfolge']);
+  assert.equal(await page.locator('.k-flag').count(), 2);
+  await page.click('.k-flag[data-x=es]');
+  // Karten der ersten Runde ansehen, dann abbrechen: Es gibt schon etwas auszuwerten
+  await page.click('.k-isles button');
+  for (const card of await page.locator('#kids .k-card').all()) await card.click();
+  await page.click('.k-next');
+  await page.evaluate(() => {
+    const now = Date.now;
+    Date.now = () => now() + 20e3; // lange genug gespielt
+  });
+  await page.click('.k-quit');
+  const s = await state();
+  assert.deepEqual(
+    s.kids.map(k => [k.id, k.log.length]),
+    [['ich-0', 1]]
+  );
+  assert.deepEqual(await page.locator('#who option').allInnerTexts(), ['Marta', 'Kind hinzufügen'], 'ist kein Kind');
+  await page.click('#nav-erfolge');
+  await page.getByRole('heading', { name: 'Deine Erfolge' }).waitFor();
+  assert.match(await page.locator('#report').innerText(), /1-mal abgebrochen/);
+  await menu(page, 'uebersicht');
+  assert.equal(await page.locator('[data-rkid]').count(), 0);
+  await page.getByRole('heading', { name: 'Spiele ohne Lesen' }).waitFor();
+  await page.click('#nav-lernen');
+  await page.click('#mode-off');
+  await page.locator('#weiter').waitFor();
+  assert.equal(await page.locator('nav button').count(), 3);
+  await menu(page, 'inhalte');
+  await page.check('#mode-ohne');
+  await page.click('#nav-lernen');
+  await page.locator('.modus').waitFor();
+  assert.deepEqual(errors, []);
+});
+
+test('Lernstand übernehmen bringt eigene Runden ohne Lesen mit', async t => {
+  const { page, saved } = await openApp(t);
+  const from = await saved(() => true);
+  const own = n => ({ id: 'ich-' + n, name: '', liest: false, t: 1, done: { k1: n }, log: [] });
+  await menu(page, 'konto');
+  await page.click('details summary');
+  await page.fill('#code', JSON.stringify({ ...from, epoch: 3, kids: [own(1), own(3)] }));
+  await page.click('[data-imp]');
+  const s = await saved(x => x.kids.length);
+  assert.deepEqual(
+    s.kids.map(k => [k.id, k.done]),
+    [['ich-0', { k1: 3 }]]
+  );
 });

@@ -147,5 +147,11 @@ const KidsArt = (() => {
     '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="16" rx="5.500" ry="4.500"/><circle cx="5" cy="11" r="2.300"/><circle cx="9.500" cy="6.500" r="2.500"/><circle cx="14.500" cy="6.500" r="2.500"/><circle cx="19" cy="11" r="2.300"/></svg>';
   const basket =
     '<svg viewBox="0 0 200 60" preserveAspectRatio="none" aria-hidden="true"><path d="M6 8h188l-18 50H24z" fill="#c98b4e"/><path d="M12 24h176M18 40h164M50 8l8 50M100 8v50M150 8l-8 50" stroke="#9a6433" stroke-width="4"/><path d="M2 4h196v9H2z" fill="#9a6433"/></svg>';
-  return { thing, body, BODY, wear, WEAR, room, monster, paint, PAINT, bone, paw, basket };
+  // Fahnen von Kroatien und Spanien, vereinfacht
+  const FLAG = {
+    hr: `<path d="M0 0h60v13.300H0z" fill="#e0303f"/><path d="M0 13.300h60v13.400H0z" fill="#fff"/><path d="M0 26.700h60V40H0z" fill="#1f4fa3"/><path d="M21 8h18v16q0 7-9 9-9-2-9-9z" fill="#fff" stroke="#e0303f"/>${[0, 1, 2, 3].map(y => [0, 1, 2, 3].map(x => ((x + y) % 2 ? '' : `<path d="M${22 + x * 4} ${9 + y * 5}h4v5h-4z" fill="#e0303f"/>`)).join('')).join('')}`,
+    es: `<path d="M0 0h60v40H0z" fill="#c8202f"/><path d="M0 10h60v20H0z" fill="#ffc72c"/><path d="M14 15h9v8q0 3-4.500 4-4.500-1-4.500-4z" fill="#c8202f"/><path d="M14 14l1-3 3.500 1.500L22 11l1 3z" fill="#9a6b00"/>`
+  };
+  const flag = name => `<svg viewBox="0 0 60 40" aria-hidden="true">${FLAG[name]}</svg>`;
+  return { thing, flag, body, BODY, wear, WEAR, room, monster, paint, PAINT, bone, paw, basket };
 })();

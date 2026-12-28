@@ -1,7 +1,7 @@
 // Tägliche Erinnerung über Web-Push, ohne Firebase-Konto und ohne Pakete.
 // Der Push enthält keinen Text. Den holt sich der Service Worker danach selbst hier vom Server.
 const crypto = require('node:crypto');
-const { practised, plusDays, streak, isDue } = require('../public/logic.js');
+const { practised, plusDays, streak, isDue, courses, course, langOf } = require('../public/logic.js');
 
 const HOSTS = [
   /^fcm\.googleapis\.com$/,
@@ -61,6 +61,11 @@ function latest({ time, tz }, now) {
     late = min - minutes(time);
   return late >= 0 ? { day, late } : { day: plusDays(day, -1), late: late + 1440 };
 }
+
+// Heute schon gelernt? Wer ohne Lesen lernt, sammelt keine Punkte, seine Runden stehen unter „ich-“ (siehe public/kids.js).
+const learned = (s, day, tz) =>
+  practised(s, day) ||
+  (s.kids || []).some(k => k?.id?.startsWith('ich-') && k.log?.some(x => x.e && local(tz, new Date(x.t)).day === day));
 
 module.exports = db => {
   // Das Schlüsselpaar entsteht beim ersten Start und bleibt in der Datenbank auf dem Server.
@@ -122,7 +127,7 @@ module.exports = db => {
   async function remindDevice(d, now) {
     const { day, late } = latest(d, now);
     if (late > LATE || d.sent === day || d.skip === day || (retry.get(d.endpoint) || 0) > now.getTime()) return;
-    if (!practised(progress(d.user_id), day) && (await push(d)) === 'fehler')
+    if (!learned(progress(d.user_id), day, d.tz) && (await push(d)) === 'fehler')
       return void retry.set(d.endpoint, now.getTime() + 10 * 60e3);
     retry.delete(d.endpoint);
     db.prepare('UPDATE devices SET sent=? WHERE endpoint=?').run(day, d.endpoint);
@@ -146,11 +151,21 @@ module.exports = db => {
     const r = db.prepare('SELECT tz FROM devices WHERE user_id=? LIMIT 1').get(id),
       s = progress(id),
       { day } = local(r?.tz || 'Europe/Berlin', new Date());
-    if (practised(s, day)) return { title: 'Für heute geschafft. Bravo!', body: 'Morgen geht es weiter.' };
-    const n = streak(s, day);
-    const due = Object.values(s.srs || {}).filter(x => isDue(x, day)).length;
+    if (learned(s, day, r?.tz || 'Europe/Berlin'))
+      return { title: 'Für heute geschafft. Bravo!', body: 'Morgen geht es weiter.' };
+    // Ohne Lesen gibt es weder Serie noch Wiederholungen
+    const alone = s.opts?.ohne,
+      n = alone ? 0 : streak(s, day);
+    // Nur Wörter der gewählten Sprachen
+    const mine = courses(s);
+    const due = Object.entries((!alone && s.srs) || {}).filter(
+      ([w, x]) => mine.includes(langOf(w)) && isDue(x, day)
+    ).length;
     return {
-      title: n > 1 ? `Halte deine ${n}-Tage-Serie am Leben` : 'Zeit für ein bisschen Kroatisch',
+      title:
+        n > 1
+          ? `Halte deine ${n}-Tage-Serie am Leben`
+          : `Zeit für ein bisschen ${{ hr: 'Kroatisch', es: 'Spanisch' }[course(s)]}`,
       body:
         due > 1
           ? `${due} Wörter sind heute dran. Eine kurze Runde reicht.`

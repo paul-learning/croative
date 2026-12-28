@@ -42,7 +42,8 @@ const Store = (() => {
   }
   // Kinder: { id, name, liest, t: letzte Änderung, done: { Set: wie oft gespielt }, weg: entfernt,
   //   log: letzte Spielrunden (siehe mergeLog), fehlt ohne Runden,
-  //   en: { t: letzte Änderung, w: [[Englisch, Deutsch]] } eigene Wörter, fehlt ohne eigene }.
+  //   en: { t: letzte Änderung, w: [[Englisch, Deutsch]] } eigene Wörter, fehlt ohne eigene,
+  //   fach: { t: letzte Änderung, w: ['hr', 'es'] } gewählte Fächer, fehlt ohne Auswahl (dann alle) }.
   // Name und Einstellung vom neueren Eintrag. Entfernte bleiben als leerer Eintrag, sonst brächte ein Gerät sie zurück.
   function mergeKids(a, b) {
     const out = {};
@@ -53,14 +54,18 @@ const Store = (() => {
       const done = { ...obj(o?.done) };
       for (const [set, n] of Object.entries(obj(k.done))) done[set] = Math.max(num(done[set]), num(n));
       const base = { id: k.id, name: neu.name, liest: !!neu.liest, t: num(neu.t) };
-      // Eigene Wörter haben eine eigene Zeit. So löscht ein Gerät mit alter App-Version, das sie nicht kennt, sie nicht.
-      const [e, f] = [o?.en, k.en].map(x => (Array.isArray(x?.w) ? x : null));
-      const en = e && f ? (num(f.t) > num(e.t) ? f : e) : e || f;
+      // Eigene Wörter und Fächer haben eine eigene Zeit. So löscht ein Gerät mit alter App-Version, das sie nicht kennt, sie nicht.
+      const newest = field => {
+        const [e, f] = [o?.[field], k[field]].map(x => (Array.isArray(x?.w) ? x : null));
+        return e && f ? (num(f.t) > num(e.t) ? f : e) : e || f;
+      };
+      const en = newest('en'),
+        fach = newest('fach');
       const log = mergeLog(o?.log, k.log);
       out[k.id] =
         o?.weg || k.weg
           ? { ...base, name: '', done: {}, weg: true }
-          : { ...base, done, ...(en ? { en } : {}), ...(log.length ? { log } : {}) };
+          : { ...base, done, ...(en ? { en } : {}), ...(fach ? { fach } : {}), ...(log.length ? { log } : {}) };
     }
     return Object.values(out).sort((x, y) => (x.id < y.id ? -1 : 1));
   }
@@ -81,6 +86,7 @@ const Store = (() => {
       for (const [k, x] of Object.entries(obj(s.srs)))
         if (Array.isArray(x) && (!Array.isArray(r.srs[k]) || num(x[2]) > num(r.srs[k][2]))) r.srs[k] = [...x];
       r.badges = { ...obj(s.badges), ...r.badges };
+      r.opts = { ...obj(s.opts), ...r.opts }; // eine ältere App-Version kennt die Auswahl der Kurse noch nicht
       Object.assign(r.frozen, obj(s.frozen));
     }
     r.hearts = { n: num(r.hearts?.n, 5), t: num(r.hearts?.t) };
@@ -129,12 +135,14 @@ const Store = (() => {
     outdated: '', // Kennung der App auf dem Server, wenn sie neuer ist als die auf dieser Seite
     status: 'lokal',
     user: '',
+    fresh: false, // in diesem Browser lag beim Laden noch kein Lernstand
     admin: false, // darf Gäste verwalten und Updates einspielen
     load() {
       try {
         mine = localStorage.getItem(OWNER);
         const x = JSON.parse(localStorage.getItem(KEY));
         found = !!x;
+        api.fresh = !found;
         return x ? merge(x, x) : blank();
       } catch {
         return blank();

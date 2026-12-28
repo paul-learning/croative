@@ -7,13 +7,17 @@ const kurs = require('./kurs.js');
 const FILE = path.join(__dirname, '..', 'test', 'kurs-ids.json');
 
 function current() {
-  const { COURSE, KIDS } = kurs(
-    ['course.js', 'kids-course.js', 'kids-english.js', 'kids-science.js'],
-    ['COURSE', 'KIDS']
+  const { COURSE, COURSE_ES, KIDS } = kurs(
+    ['course.js', 'course-es.js', 'kids-course.js', 'kids-english.js', 'kids-science.js', 'kids-spanish.js'],
+    ['COURSE', 'COURSE_ES', 'KIDS']
   );
+  const words = units => units.flatMap(u => u.lessons.flatMap(l => l.w.map(w => w[0])));
   return {
-    ids: [...COURSE.flatMap(u => [u.id, ...u.lessons.map(l => l.id), u.d.id]), ...KIDS.sets.map(s => s.id)],
-    words: COURSE.flatMap(u => u.lessons.flatMap(l => l.w.map(w => w[0])))
+    ids: [
+      ...[...COURSE, ...COURSE_ES].flatMap(u => [u.id, ...u.lessons.map(l => l.id), u.d.id]),
+      ...KIDS.sets.map(s => s.id)
+    ],
+    words: [...words(COURSE), ...words(COURSE_ES).map(w => 'es:' + w)]
   };
 }
 const known = () => (fs.existsSync(FILE) ? JSON.parse(fs.readFileSync(FILE, 'utf8')) : { ids: [], words: [] });

@@ -10,6 +10,18 @@ const Logic = (() => {
     return dayOf(new Date(y, m - 1, d + n));
   };
 
+  // ---------- Kurse ----------
+  // S.opts.courses: gewählte Kurse, S.opts.course: der gerade offene. Beides fehlt in Ständen von vor der Auswahl.
+  const COURSES = ['hr', 'es'];
+  function courses(S) {
+    const mine = Array.isArray(S.opts?.courses) ? COURSES.filter(x => S.opts.courses.includes(x)) : [];
+    return mine.length ? mine : ['hr'];
+  }
+  const course = S => (courses(S).includes(S.opts?.course) ? S.opts.course : courses(S)[0]);
+  // Schlüssel eines Textes im Lernstand und bei den Aufnahmen: Kroatisch wie es ist, Spanisch mit „es:“ davor
+  const keyOf = (lang, text) => (lang === 'hr' ? text : lang + ':' + text);
+  const langOf = key => (key.startsWith('es:') ? 'es' : 'hr');
+
   // ---------- Punkte und Serie ----------
   const practised = (S, day) => (S.days?.[day]?.xp || 0) > 0;
   const sum = (S, field) => Object.values(S.days).reduce((a, d) => a + (d[field] || 0), 0);
@@ -57,18 +69,30 @@ const Logic = (() => {
   }
 
   // ---------- Ränge ----------
-  const LEVELS = [
-    ['Turist', 'Tourist', 0],
-    ['Gost', 'Gast', 100],
-    ['Susjed', 'Nachbar', 300],
-    ['Prijatelj', 'Freund', 700],
-    ['Domaći', 'Einheimisch', 1400],
-    ['Kapetan', 'Kapitän', 2500]
-  ];
-  function level(S) {
-    const x = totalXp(S);
-    const i = LEVELS.findLastIndex(l => x >= l[2]);
-    return { i, x, now: LEVELS[i], next: LEVELS[i + 1] };
+  const LEVELS = {
+    hr: [
+      ['Turist', 'Tourist', 0],
+      ['Gost', 'Gast', 100],
+      ['Susjed', 'Nachbar', 300],
+      ['Prijatelj', 'Freund', 700],
+      ['Domaći', 'Einheimisch', 1400],
+      ['Kapetan', 'Kapitän', 2500]
+    ],
+    // Bezeichnungen, die für Frauen und Männer gleich sind
+    es: [
+      ['Turista', 'Tourist', 0],
+      ['Visitante', 'zu Besuch', 100],
+      ['Residente', 'hier zu Hause', 300],
+      ['Colega', 'gut befreundet', 700],
+      ['De aquí', 'von hier', 1400],
+      ['Leyenda', 'Legende', 2500]
+    ]
+  };
+  function level(S, lang = 'hr') {
+    const x = totalXp(S),
+      all = LEVELS[lang];
+    const i = all.findLastIndex(l => x >= l[2]);
+    return { i, x, now: all[i], next: all[i + 1] };
   }
 
   // ---------- Weg durch den Kurs ----------
@@ -118,28 +142,48 @@ const Logic = (() => {
     const rest = QUESTS.slice();
     return [0, 1, 2].map(i => rest.splice((n * 7 + i * 3) % rest.length, 1)[0]);
   }
+  // [id, Name, Bedeutung, f, Name im Spanischkurs]. Die Abzeichen für Wörter, Gespräche und das Ziel gibt es je Kurs, mit eigener id.
   const BADGES = [
-    ['first', 'Prvi korak', 'Erste Lektion geschafft', S => [Object.keys(S.done).length, 1]],
-    ['s3', 'Tri dana', '3 Tage in Folge', (S, course, today) => [streak(S, today), 3]],
-    ['s7', 'Cijeli tjedan', '7 Tage in Folge', (S, course, today) => [streak(S, today), 7]],
-    ['s30', 'Cijeli mjesec', '30 Tage in Folge', (S, course, today) => [streak(S, today), 30]],
-    ['w50', 'Pedeset riječi', '50 Wörter kennengelernt', S => [Object.keys(S.srs).length, 50]],
-    ['w150', 'Velika torba', '150 Wörter kennengelernt', S => [Object.keys(S.srs).length, 150]],
-    ['perf', 'Bez greške', '5 Runden ohne Fehler', S => [sum(S, 'p'), 5]],
-    ['ear', 'Dobro uho', '100-mal mit dem Ohr gelöst', S => [sum(S, 'h'), 100]],
-    ['dlg', 'Mithörer', 'Alle 7 Gespräche verstanden', (S, course) => [course.filter(u => S.done[u.d.id]).length, 7]],
-    ['sea', 'Dubrovnik!', 'Am Ziel der Reise', (S, course) => [course.filter(u => unitDone(S, u)).length, 7]]
+    ['first', 'Prvi korak', 'Erste Lektion geschafft', S => [Object.keys(S.done).length, 1], 'Primer paso'],
+    ['s3', 'Tri dana', '3 Tage in Folge', (S, course, today) => [streak(S, today), 3], 'Tres días'],
+    ['s7', 'Cijeli tjedan', '7 Tage in Folge', (S, course, today) => [streak(S, today), 7], 'Una semana'],
+    ['s30', 'Cijeli mjesec', '30 Tage in Folge', (S, course, today) => [streak(S, today), 30], 'Un mes'],
+    // je Kurs, siehe badges
+    [
+      'w50',
+      'Pedeset riječi',
+      '50 Wörter kennengelernt',
+      (S, course, today, words) => [words, 50],
+      'Cincuenta palabras'
+    ],
+    ['w150', 'Velika torba', '150 Wörter kennengelernt', (S, course, today, words) => [words, 150], 'Bolsa llena'],
+    ['perf', 'Bez greške', '5 Runden ohne Fehler', S => [sum(S, 'p'), 5], 'Sin errores'],
+    ['ear', 'Dobro uho', '100-mal mit dem Ohr gelöst', S => [sum(S, 'h'), 100], 'Buen oído']
   ];
+  function badges(lang, course) {
+    const id = x => (lang === 'hr' ? x : x + '-' + lang),
+      n = course.length;
+    return [
+      ...BADGES.map(([key, name, text, f, es]) => [
+        /^w\d/.test(key) ? id(key) : key,
+        lang === 'es' ? es : name,
+        text,
+        (S, c, today) => f(S, c, today, Object.keys(S.srs).filter(w => langOf(w) === lang).length)
+      ]),
+      [id('dlg'), 'Mithörer', `Alle ${n} Gespräche verstanden`, S => [course.filter(u => S.done[u.d.id]).length, n]],
+      [id('sea'), course.at(-1).city + '!', 'Am Ziel der Reise', S => [course.filter(u => unitDone(S, u)).length, n]]
+    ];
+  }
 
   // ---------- Belohnung am Ende einer Runde ----------
-  // round: { kind, u, l, good, bad, max, ear }. Ändert den Lernstand und liefert, was die Schlussseite zeigt.
+  // round: { kind, u, l, good, bad, max, ear, lang: Sprache des Kurses }. Ändert den Lernstand und liefert, was die Schlussseite zeigt.
   // kind: 'l' Lektion, 'd' Gespräch, 'p' Prüfung, 'r' Wiederholung, 'o' nur mit dem Ohr
   function reward(course, S, round, today, now) {
-    const { kind, bad, good, max, ear } = round;
+    const { kind, bad, good, max, ear, lang = 'hr' } = round;
     const perfect = !bad;
     const review = kind === 'r' || kind === 'o';
     const streakBefore = streak(S, today);
-    const levelBefore = level(S).i;
+    const levelBefore = level(S, lang).i;
     const day = (S.days[today] ||= { xp: 0 });
     const xpBefore = day.xp || 0;
     const xp = (kind === 'p' ? 25 : 10) + (perfect ? 5 : 0) + (max >= 8 ? 5 : 0);
@@ -165,7 +209,7 @@ const Logic = (() => {
       S.done[unit.id + 'p'] = 1;
       for (const l of unit.lessons) {
         S.done[l.id] ||= 1;
-        for (const [word] of l.w) S.srs[word] ||= [1, plusDays(today, 1), 1];
+        for (const [word] of l.w) S.srs[keyOf(lang, word)] ||= [1, plusDays(today, 1), 1];
       }
     }
     if (review && S.opts.hearts && hearts(S, now) < MAX_HEARTS) {
@@ -185,14 +229,14 @@ const Logic = (() => {
         news.push('Aufgabe erledigt: ' + q.t);
       }
     }
-    for (const [id, name, , f] of BADGES) {
+    for (const [id, name, , f] of badges(lang, course)) {
       const [have, need] = f(S, course, today);
       if (have >= need && !S.badges[id]) {
         S.badges[id] = today;
         news.push('Neues Abzeichen: ' + name);
       }
     }
-    const l = level(S);
+    const l = level(S, lang);
     if (l.i > levelBefore) news.push('Neuer Rang: ' + l.now[0]);
     S.coins += coins;
     const st = streak(S, today);
@@ -209,6 +253,11 @@ const Logic = (() => {
   return {
     dayOf,
     plusDays,
+    COURSES,
+    courses,
+    course,
+    keyOf,
+    langOf,
     practised,
     totalXp,
     streak,
@@ -224,7 +273,7 @@ const Logic = (() => {
     isDue,
     grade,
     quests,
-    BADGES,
+    badges,
     reward
   };
 })();

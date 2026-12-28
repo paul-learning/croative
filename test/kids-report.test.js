@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const kurs = require('../tools/kurs.js');
 
 const { KIDS, createKidsReport } = kurs(
-  ['kids-course.js', 'kids-english.js', 'kids-science.js', 'kids-report.js'],
+  ['kids-course.js', 'kids-english.js', 'kids-science.js', 'kids-spanish.js', 'kids-report.js'],
   ['KIDS', 'createKidsReport']
 );
 const { summary, SKILLS } = createKidsReport(KIDS);
@@ -107,7 +107,7 @@ test('sitzt nach zweimal ohne Fehler, üben nach einem Fehler, je Fähigkeit get
 // Die Ansicht ohne Browser, Markup weggelassen
 const text = k => {
   const { view } = createKidsReport(KIDS, { esc: String, details: 80 });
-  return view([k])
+  return view([k], { id: 'ich', name: 'Du', view: () => '' })
     .replace(/<[^>]*>/g, ' ')
     .replace(/\s+/g, ' ');
 };
@@ -143,7 +143,7 @@ test('„Noch üben“ sagt immer, warum nichts dasteht', () => {
   const long = kid(many, { done: { g1: 5, e8: 900 } });
   assert.equal(summary(long, 'en', NOW).untracked, 0, 'älteste Runden fehlen nur, weil sie weggefallen sind');
   const { view } = createKidsReport(KIDS, { esc: String });
-  assert.ok(!view([long]).includes('ohne Ergebnisse gespielt'));
+  assert.ok(!view([long], { id: 'ich', name: 'Du', view: () => '' }).includes('ohne Ergebnisse gespielt'));
   assert.match(
     text(kid([round(200, 'g1', []), ...many.slice(-85).map(x => ({ ...x, s: 'g2', r: [] }))])),
     /Keine aktuellen Ergebnisse/

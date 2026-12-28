@@ -5,7 +5,7 @@ const { openApp } = require('./browser.js');
 const kurs = require('../tools/kurs.js');
 
 const { KIDS, createKidsReport } = kurs(
-  ['kids-course.js', 'kids-english.js', 'kids-science.js', 'kids-report.js'],
+  ['kids-course.js', 'kids-english.js', 'kids-science.js', 'kids-spanish.js', 'kids-report.js'],
   ['KIDS', 'createKidsReport']
 );
 
@@ -26,7 +26,7 @@ function hurry() {
 function step({ wrong }) {
   // Schreiben: das Wort über das deutsche Wort oder die Ziffer finden, ab und zu falsch
   const lang = document.querySelector('.k-lang [aria-pressed]')?.dataset.x;
-  const mine = w => (w.match(/^(en|de):/)?.[1] || 'hr') === (lang === 'sk' ? 'de' : lang || 'hr');
+  const mine = w => (w.match(/^(en|es|de):/)?.[1] || 'hr') === (lang === 'sk' ? 'de' : lang || 'hr');
   const input = document.querySelector('#k-word');
   if (input) {
     const de = document.querySelector('#kids .k-ask, #kids .k-word').innerText;
@@ -47,7 +47,7 @@ function step({ wrong }) {
     const mem = (window.memo ??= new Map());
     const word = c =>
       Object.entries(KIDS.words).find(
-        ([w, [de]]) => mine(w) && (w.replace(/^(en|de):/, '').trim() === c.innerText.trim() || de === c.ariaLabel)
+        ([w, [de]]) => mine(w) && (w.replace(/^(en|es|de):/, '').trim() === c.innerText.trim() || de === c.ariaLabel)
       )?.[0];
     cards.forEach((c, i) => c.classList.contains('up') && mem.set(i, word(c)));
     const up = cards.findIndex(c => c.matches('.up:not(.done)'));
@@ -86,6 +86,8 @@ async function addKid(page, name, reads) {
 for (const [name, reads, ids, lang] of [
   ['Lea', true, ['g1', 'g2', 'g3', 'g4', 'g5']],
   ['Tin', false, ['k1', 'k2', 'k3', 'k4', 'k5']],
+  ['Lea', true, ['eg1', 'eg2', 'eg3', 'eg4', 'eg5', 'eg6'], 'Spanisch'],
+  ['Tin', false, ['ek1', 'ek2', 'ek3', 'ek4', 'ek5'], 'Spanisch'],
   ['Lea', true, ['e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7', 'e8', 'e9'], 'Englisch'],
   ['Lea', true, ['sk1', 'sk2', 'sk3', 'sk4', 'sk5', 'sk6', 'sk7', 'sk8'], 'Sachkunde']
 ])
@@ -94,7 +96,7 @@ for (const [name, reads, ids, lang] of [
     await addKid(page, name, reads);
     const before = await saved(s => s.kids.length === 1);
     await page.selectOption('#who', { label: name });
-    if (lang) await page.getByRole('button', { name: lang }).click();
+    if (lang) await page.getByRole('button', { name: lang, exact: true }).click();
     assert.deepEqual(await page.locator('[data-kid=play]').evaluateAll(b => b.map(x => x.dataset.x)), ids);
     for (const id of ids) {
       assert.ok((await play(page, id)).size >= (['e6', 'sk6'].includes(id) ? 2 : 3), id);
@@ -128,7 +130,9 @@ test('wer noch nicht liest, sieht im Spiel keinen Text und hört die Anleitung',
   await addKid(page, 'Tin', false);
   await page.selectOption('#who', { label: 'Tin' });
   assert.equal((await page.locator('.k-isles').innerText()).replace(/[^\p{L}]/gu, ''), '');
-  for (const id of ['k1', 'k2', 'k3', 'k4', 'k5']) {
+  assert.equal((await page.locator('.k-lang').innerText()).replace(/[^\p{L}]/gu, ''), '', 'Fahnen statt Wörter');
+  for (const id of ['k1', 'k2', 'k3', 'k4', 'k5', 'ek1', 'ek5']) {
+    if (id === 'ek1') await page.click('[data-kid=lang][data-x=es]');
     const before = await page.evaluate(() => window.played);
     await page.click(`[data-kid=play][data-x=${id}]`);
     await page.waitForFunction(n => window.played > n, before); // die Anleitung kommt von selbst
@@ -358,7 +362,7 @@ test('Schreiben: erst Hilfe, dann vormachen, und am Ende kommt das Wort noch ein
   assert.equal(asked.at(-1), german);
 });
 
-test('Lernübersicht: Runden, Abbruch und Ergebnisse je Kind, nur für das erste Konto', async t => {
+test('Lernübersicht: Runden, Abbruch und Ergebnisse je Kind', async t => {
   const { page, errors, saved } = await openApp(t, { init: hurry });
   await addKid(page, '<b>Lea', true);
   await addKid(page, 'Tin', false);
@@ -396,7 +400,11 @@ test('Lernübersicht: Runden, Abbruch und Ergebnisse je Kind, nur für das erste
   const text = await page.locator('#report').innerText();
   for (const x of ['2 Runden', '1-mal zu Ende gespielt', '1-mal abgebrochen', 'Hören und verstehen', 'Heute, '])
     assert.ok(text.includes(x), x + ' fehlt in: ' + text);
-  assert.equal(await page.locator('[data-rlang]').count(), 0, 'Englisch nur für Kinder, die lesen');
+  assert.deepEqual(
+    await page.locator('[data-rlang]').allInnerTexts(),
+    ['Kroatisch', 'Spanisch'],
+    'Englisch nur für Kinder, die lesen'
+  );
   await page.getByRole('button', { name: '<b>Lea' }).click();
   await page.getByRole('button', { name: 'Englisch' }).click();
   await page.getByText('noch nichts gespielt').waitFor();
@@ -510,4 +518,28 @@ test('nach einem Update lädt eine offene App neu, aber nicht mitten im Spiel', 
   await page.evaluate(() => (window.oldPage = true));
   await back();
   assert.ok(await old(), 'nur einmal');
+});
+
+test('Fächer je Kind auswählen: Die Startseite zeigt nur die gewählten', async t => {
+  const { page, errors, saved } = await openApp(t);
+  await addKid(page, 'Lea', true);
+  await addKid(page, 'Tin', false);
+  await page.click('#go-mehr');
+  await page.click('#m-inhalte');
+  await page.locator('.k-pick').nth(1).waitFor();
+  const [lea, tin] = [page.locator('.k-pick').nth(0), page.locator('.k-pick').nth(1)];
+  assert.equal(await lea.locator('input').count(), 4);
+  assert.equal(await tin.locator('input').count(), 2);
+  await lea.getByLabel('Sachkunde').uncheck();
+  await lea.getByLabel('Kroatisch').uncheck();
+  await tin.getByLabel('Spanisch').uncheck();
+  assert.ok(await tin.getByLabel('Kroatisch').isDisabled(), 'eins bleibt immer an');
+  await saved(s => s.kids[1].fach?.w.length === 3 && s.kids[0].fach?.w.join() === 'es,en');
+  await page.selectOption('#who', { label: 'Lea' });
+  await page.getByRole('heading', { name: '¡Hola, Lea!' }).waitFor();
+  assert.deepEqual(await page.locator('.k-lang button').allInnerTexts(), ['Spanisch', 'Englisch']);
+  await page.selectOption('#who', { label: 'Tin' });
+  await page.locator('[data-x=k1]').waitFor();
+  assert.equal(await page.locator('.k-lang').count(), 0);
+  assert.deepEqual(errors, []);
 });
