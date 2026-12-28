@@ -131,8 +131,9 @@ test('wer noch nicht liest, sieht im Spiel keinen Text und hört die Anleitung',
   await page.selectOption('#who', { label: 'Tin' });
   assert.equal((await page.locator('.k-isles').innerText()).replace(/[^\p{L}]/gu, ''), '');
   assert.equal((await page.locator('.k-lang').innerText()).replace(/[^\p{L}]/gu, ''), '', 'Fahnen statt Wörter');
-  for (const id of ['k1', 'k2', 'k3', 'k4', 'k5', 'ek1', 'ek5']) {
+  for (const id of ['k1', 'k2', 'k3', 'k4', 'k5', 'ek1', 'ek5', 'ak1', 'ak2', 'ak3', 'ak4', 'ak5', 'ak6']) {
     if (id === 'ek1') await page.click('[data-kid=lang][data-x=es]');
+    if (id === 'ak1') await page.click('[data-kid=lang][data-x=en]');
     const before = await page.evaluate(() => window.played);
     await page.click(`[data-kid=play][data-x=${id}]`);
     await page.waitForFunction(n => window.played > n, before); // die Anleitung kommt von selbst
@@ -402,8 +403,8 @@ test('Lernübersicht: Runden, Abbruch und Ergebnisse je Kind', async t => {
     assert.ok(text.includes(x), x + ' fehlt in: ' + text);
   assert.deepEqual(
     await page.locator('[data-rlang]').allInnerTexts(),
-    ['Kroatisch', 'Spanisch'],
-    'Englisch nur für Kinder, die lesen'
+    ['Kroatisch', 'Spanisch', 'Englisch'],
+    'Sachkunde nur für Kinder, die lesen'
   );
   await page.getByRole('button', { name: '<b>Lea' }).click();
   await page.getByRole('button', { name: 'Englisch' }).click();
@@ -529,12 +530,13 @@ test('Fächer je Kind auswählen: Die Startseite zeigt nur die gewählten', asyn
   await page.locator('.k-pick').nth(1).waitFor();
   const [lea, tin] = [page.locator('.k-pick').nth(0), page.locator('.k-pick').nth(1)];
   assert.equal(await lea.locator('input').count(), 4);
-  assert.equal(await tin.locator('input').count(), 2);
+  assert.equal(await tin.locator('input').count(), 3);
   await lea.getByLabel('Sachkunde').uncheck();
   await lea.getByLabel('Kroatisch').uncheck();
   await tin.getByLabel('Spanisch').uncheck();
+  await tin.getByLabel('Englisch').uncheck();
   assert.ok(await tin.getByLabel('Kroatisch').isDisabled(), 'eins bleibt immer an');
-  await saved(s => s.kids[1].fach?.w.length === 3 && s.kids[0].fach?.w.join() === 'es,en');
+  await saved(s => s.kids[1].fach?.w.join() === 'hr,sk' && s.kids[0].fach?.w.join() === 'es,en');
   await page.selectOption('#who', { label: 'Lea' });
   await page.getByRole('heading', { name: '¡Hola, Lea!' }).waitFor();
   assert.deepEqual(await page.locator('.k-lang button').allInnerTexts(), ['Spanisch', 'Englisch']);

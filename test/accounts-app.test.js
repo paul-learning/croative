@@ -209,8 +209,9 @@ test('Einrichtung: eigene Inhalte, Kinder mit Fächern, Hinweis, später ändern
   await page.check('#reads-0-ja');
   await page.uncheck('#fach-0-sk');
   await page.uncheck('#fach-1-hr');
+  await page.uncheck('#fach-1-en');
   assert.ok(await page.locator('#fach-1-es').isDisabled(), 'ein Fach bleibt immer an');
-  assert.equal(await page.locator('#fach-1-en').count(), 0, 'Englisch nur für Kinder, die lesen');
+  assert.equal(await page.locator('#fach-1-sk').count(), 0, 'Sachkunde nur für Kinder, die lesen');
   await page.click('#kids-0');
   await page.click('#kids-2');
   assert.equal(await page.inputValue('#setup-name-0'), 'Lea', 'Eingetipptes bleibt');
@@ -229,9 +230,9 @@ test('Einrichtung: eigene Inhalte, Kinder mit Fächern, Hinweis, später ändern
     s.kids.map(k => [k.name, k.liest, k.fach.w]),
     [
       ['Lea', true, ['hr', 'es', 'en']],
-      ['Kind 2', false, ['es', 'en', 'sk']]
+      ['Kind 2', false, ['es', 'sk']]
     ],
-    'Englisch und Sachkunde warten, bis das Kind liest'
+    'Sachkunde wartet, bis das Kind liest'
   );
 
   await page.reload();

@@ -1,9 +1,10 @@
-// Englisch für Kinder, die schon lesen. Ergänzt KIDS aus kids-course.js, die Spiele sind dieselben.
+// Englisch für Kinder, mit und ohne Lesen. Ergänzt KIDS aus kids-course.js, die Spiele sind dieselben.
 // Englische Texte tragen überall „en:“ davor. So stoßen sie nicht mit kroatischen zusammen (banana, pet, sir).
 // Hier in den Listen steht es noch nicht, das ergänzt der Code ganz unten.
 //
 // words: Englisch → [Deutsch, Bild]. Bild wie in kids-course.js, Zahlen erscheinen als Ziffer.
 //   [Name, Farbe] ist ein Kleidungsstück aus kids-art.js. Ein dritter Eintrag nennt, was beim Schreiben auch gilt.
+// the: Diese Wörter bekommen in der Frage „Where is the dog?“ ein „the“, Mama und Papa nicht.
 // wear: Kleidungsstück → Artikel davor. Mit den Farben ergibt das „a red skirt“ oder „red boots“.
 {
   const words = {
@@ -62,15 +63,23 @@
     milk: ['Milch', '🥛'],
     egg: ['Ei', '🥚'],
     cake: ['Kuchen', '🍰'],
-    'ice cream': ['Eis', '🍦']
+    'ice cream': ['Eis', '🍦'],
+    mummy: ['Mama', '👩'],
+    daddy: ['Papa', '👨'],
+    grandma: ['Oma', '👵'],
+    grandpa: ['Opa', '👴'],
+    baby: ['Baby', '👶']
   };
   const COLOURS = ['grey', 'red', 'brown', 'black', 'purple', 'pink', 'blue', 'yellow', 'white', 'orange', 'green'];
   const NUMBERS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
   const CLOTHES1 = ['skirt', 'trousers', 'jacket', 'pullover', 'dress', 'T-shirt'];
   const CLOTHES2 = ['boots', 'pyjama', 'long-sleeved T-shirt', 'raincoat', 'tights', 'jeans'];
+  const ANIMALS = ['dog', 'cat', 'horse', 'rabbit', 'bird', 'fish', 'mouse', 'frog'];
+  const FOOD = ['apple', 'banana', 'bread', 'cheese', 'milk', 'egg', 'cake', 'ice cream'];
   const THINGS = ['a guitar', 'a poster', 'a skateboard', 'a football', 'a book', 'a basketball', 'a comic'];
 
   const sets = [
+    // ---------- Mit Lesen ----------
     {
       id: 'e1',
       title: 'Farben',
@@ -158,7 +167,7 @@
       title: 'Tiere',
       hr: 'Animals',
       icon: ['🐶', '🐭'],
-      w: ['dog', 'cat', 'horse', 'rabbit', 'bird', 'fish', 'mouse', 'frog'],
+      w: ANIMALS,
       sentences: [
         ['The cat is black.', 'Die Katze ist schwarz.', 'cat'],
         ['I have got a dog.', 'Ich habe einen Hund.', 'dog'],
@@ -171,7 +180,7 @@
       title: 'Einkaufen',
       hr: 'Food',
       icon: ['🍎', '🍦'],
-      w: ['apple', 'banana', 'bread', 'cheese', 'milk', 'egg', 'cake', 'ice cream'],
+      w: FOOD,
       help: { basket: 'Einkaufszettel: Leg alles in den Korb.' },
       sentences: [
         ['I like cheese.', 'Ich mag Käse.', 'cheese'],
@@ -188,6 +197,58 @@
         ['write', 2],
         ['sentence', 2]
       ]
+    },
+    // ---------- Ohne Lesen ----------
+    // Stehen hinten, weil „Heft-Check“ seine falschen Antworten aus dem ersten Set mit dem Wort nimmt
+    {
+      id: 'ak1',
+      liest: false,
+      title: 'Tiere auf Englisch',
+      icon: ['🐶', '🐰'],
+      w: ['dog', 'cat', 'horse', 'rabbit', 'fish', 'frog'],
+      frage: true,
+      spiele: [['cards'], ['ear', 3], ['doors'], ['ear', 2], ['memo']]
+    },
+    {
+      id: 'ak2',
+      liest: false,
+      title: 'Farben auf Englisch',
+      icon: ['🎨', '🖍️'],
+      w: ['red', 'blue', 'yellow', 'green', 'orange', 'purple'],
+      spiele: [['cards'], ['ear', 3], ['paint', 2], ['memo']]
+    },
+    {
+      id: 'ak3',
+      liest: false,
+      title: 'Zahlen auf Englisch',
+      icon: ['🖐️', '🦴'],
+      w: NUMBERS.slice(0, 5),
+      spiele: [['cards'], ['count', 3], ['ear', 4], ['count', 1]]
+    },
+    {
+      id: 'ak4',
+      liest: false,
+      title: 'Essen auf Englisch',
+      icon: ['🍎', '🍦'],
+      w: FOOD,
+      spiele: [['cards'], ['ear', 3], ['basket', 2], ['memo'], ['basket', 1]]
+    },
+    {
+      id: 'ak5',
+      liest: false,
+      title: 'Familie auf Englisch',
+      icon: ['👵', '👶'],
+      w: ['mummy', 'daddy', 'grandma', 'grandpa', 'baby'],
+      frage: true,
+      spiele: [['cards'], ['doors'], ['ear', 3], ['memo'], ['doors']]
+    },
+    {
+      id: 'ak6',
+      liest: false,
+      title: 'Kleidung auf Englisch',
+      icon: ['👗', '👕'],
+      w: ['trousers', 'jacket', 'dress', 'T-shirt', 'skirt', 'boots'],
+      spiele: [['cards'], ['ear', 3], ['basket', 2], ['memo'], ['ear', 2]]
     }
   ];
 
@@ -195,15 +256,17 @@
   for (const [w, x] of Object.entries(words)) KIDS.words[en(w)] = x;
   for (const s of sets)
     KIDS.sets.push({
-      ...s,
       liest: true,
+      ...s,
       lang: 'en',
       w: s.w.map(en),
       ...(s.sentences ? { sentences: s.sentences.map(([t, de, w]) => [en(t), de, en(w)]) } : {})
     });
+  const the = [...ANIMALS, 'baby'];
   KIDS.english = {
     hello: en('Hello!'),
     praise: ['Well done!', 'Great!', 'Super!'].map(en),
+    question: w => en(`Where is ${the.includes(w.slice(3)) ? 'the ' : ''}${w.slice(3)}?`),
     wear: Object.fromEntries(
       Object.entries({
         skirt: 'a ',
