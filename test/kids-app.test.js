@@ -89,6 +89,7 @@ for (const [name, reads, ids, lang] of [
   ['Lea', true, ['eg1', 'eg2', 'eg3', 'eg4', 'eg5', 'eg6'], 'Spanisch'],
   ['Tin', false, ['ek1', 'ek2', 'ek3', 'ek4', 'ek5'], 'Spanisch'],
   ['Lea', true, ['e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7', 'e8', 'e9'], 'Englisch'],
+  ['Tin', false, ['ak1', 'ak2', 'ak3', 'ak4', 'ak5', 'ak6'], 'Englisch'],
   ['Lea', true, ['sk1', 'sk2', 'sk3', 'sk4', 'sk5', 'sk6', 'sk7', 'sk8'], 'Sachkunde']
 ])
   test(`alle Spiele ${reads ? 'mit' : 'ohne'} Lesen ${lang ? `(${lang}) ` : ''}lassen sich zu Ende spielen`, async t => {
@@ -131,6 +132,11 @@ test('wer noch nicht liest, sieht im Spiel keinen Text und hört die Anleitung',
   await page.selectOption('#who', { label: 'Tin' });
   assert.equal((await page.locator('.k-isles').innerText()).replace(/[^\p{L}]/gu, ''), '');
   assert.equal((await page.locator('.k-lang').innerText()).replace(/[^\p{L}]/gu, ''), '', 'Fahnen statt Wörter');
+  // Auch auf schmalen Handys stehen alle Fahnen in einer Zeile
+  await page.setViewportSize({ width: 320, height: 640 });
+  const tops = await page.locator('.k-flag').evaluateAll(b => b.map(x => x.offsetTop));
+  assert.deepEqual([tops.length, new Set(tops).size], [3, 1]);
+  await page.setViewportSize({ width: 390, height: 800 });
   for (const id of ['k1', 'k2', 'k3', 'k4', 'k5', 'ek1', 'ek5', 'ak1', 'ak2', 'ak3', 'ak4', 'ak5', 'ak6']) {
     if (id === 'ek1') await page.click('[data-kid=lang][data-x=es]');
     if (id === 'ak1') await page.click('[data-kid=lang][data-x=en]');

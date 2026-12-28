@@ -2,9 +2,9 @@
 // Englische Texte tragen überall „en:“ davor. So stoßen sie nicht mit kroatischen zusammen (banana, pet, sir).
 // Hier in den Listen steht es noch nicht, das ergänzt der Code ganz unten.
 //
-// words: Englisch → [Deutsch, Bild]. Bild wie in kids-course.js, Zahlen erscheinen als Ziffer.
+// words: Englisch → [Deutsch, Bild]. Bild wie in kids-course.js, Zahlen erscheinen mit Lesen als Ziffer.
 //   [Name, Farbe] ist ein Kleidungsstück aus kids-art.js. Ein dritter Eintrag nennt, was beim Schreiben auch gilt.
-// the: Diese Wörter bekommen in der Frage „Where is the dog?“ ein „the“, Mama und Papa nicht.
+// the: Diese Wörter bekommen in der Frage „Where is the dog?“ ein „the“, Mama, Papa, Oma und Opa nicht.
 // wear: Kleidungsstück → Artikel davor. Mit den Farben ergibt das „a red skirt“ oder „red boots“.
 {
   const words = {
