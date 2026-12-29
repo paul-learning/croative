@@ -68,7 +68,16 @@
     daddy: ['Papa', '👨'],
     grandma: ['Oma', '👵'],
     grandpa: ['Opa', '👴'],
-    baby: ['Baby', '👶']
+    baby: ['Baby', '👶'],
+    mother: ['Mutter', '👩'],
+    father: ['Vater', '👨'],
+    brother: ['Bruder', '👦'],
+    sister: ['Schwester', '👧'],
+    aunt: ['Tante', '👩‍🦰'],
+    uncle: ['Onkel', '🧔'],
+    grandmother: ['Großmutter', '👵'],
+    grandfather: ['Großvater', '👴'],
+    cousin: ['Cousin, Cousine', '🧑‍🦱']
   };
   const COLOURS = ['grey', 'red', 'brown', 'black', 'purple', 'pink', 'blue', 'yellow', 'white', 'orange', 'green'];
   const NUMBERS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
@@ -77,6 +86,7 @@
   const ANIMALS = ['dog', 'cat', 'horse', 'rabbit', 'bird', 'fish', 'mouse', 'frog'];
   const FOOD = ['apple', 'banana', 'bread', 'cheese', 'milk', 'egg', 'cake', 'ice cream'];
   const THINGS = ['a guitar', 'a poster', 'a skateboard', 'a football', 'a book', 'a basketball', 'a comic'];
+  const FAMILY = ['mother', 'father', 'brother', 'sister', 'aunt', 'uncle', 'grandmother', 'grandfather', 'cousin'];
 
   const sets = [
     // ---------- Mit Lesen ----------
@@ -197,6 +207,22 @@
         ['write', 2],
         ['sentence', 2]
       ]
+    },
+    // e10 bis e17 gehören dem Spielplatz (kids-extra.js), deshalb geht es hier mit e20 weiter
+    {
+      id: 'e20',
+      title: 'Meine Familie',
+      hr: 'My family',
+      icon: ['👵', '👦'],
+      w: FAMILY,
+      sentences: [
+        ['This is my sister.', 'Das ist meine Schwester.', 'sister'],
+        ['Where is my brother?', 'Wo ist mein Bruder?', 'brother'],
+        ['My aunt has got a cat.', 'Meine Tante hat eine Katze.', 'aunt'],
+        ['My grandfather is funny.', 'Mein Großvater ist lustig.', 'grandfather']
+      ],
+      // Kein „ear“: Eine Tante lässt sich auf einem Bild ohne Text nicht sicher von der Mutter unterscheiden
+      spiele: [['cards'], ['memo'], ['trans', 2], ['back', 2], ['spell', 2], ['write', 2], ['sentence', 2]]
     },
     // ---------- Ohne Lesen ----------
     // Stehen hinten, weil „Heft-Check“ seine falschen Antworten aus dem ersten Set mit dem Wort nimmt

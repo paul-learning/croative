@@ -27,7 +27,7 @@
 .k-n{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;width:112px}.k-n i{font:normal 32px/1.15 "Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif}
 .k-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.k-grid.three{grid-template-columns:repeat(3,1fr);gap:10px}.k-grid.three .k-card{min-height:104px;--e:50px}
 .k-card{min-height:122px;padding:10px 6px;background:var(--card);border:3px solid var(--line);border-bottom-width:7px;border-radius:24px;display:grid;place-items:center;align-content:center;gap:2px;line-height:1.2}
-.k-card>svg{height:76px;max-width:100%}.k-card b{font:700 20px/1.2 "Baloo 2",Figtree,sans-serif}.three .k-card b{font-size:18px}.k-card small{font-size:15px;color:var(--mute)}
+.k-card>svg{height:76px;max-width:100%}.k-card b{font:700 20px/1.2 "Baloo 2",Figtree,sans-serif}.three .k-card b{font-size:18px}.three .k-card b.long{font-size:clamp(11px,3.7vw,15px)}.k-card small{font-size:15px;color:var(--mute)}
 .k-card.seen{border-color:#0f86a3}.k-card.hit{border-color:#4c9f3d;background:var(--good);animation:pop .5s}.k-card.out{opacity:.3}
 .texts .k-card{min-height:72px}.texts .k-card.hit{--e:44px}.texts .k-card>svg{height:50px}.texts .k-card b{font-size:21px}
 .tipp .a{outline:5px solid var(--sun);outline-offset:2px;animation:pulse 1s infinite}

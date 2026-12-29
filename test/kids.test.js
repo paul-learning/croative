@@ -29,7 +29,7 @@ test('jedes Fach hat seine Sets mit und ohne Lesen, jede Anleitung ist da', () =
       count(false, 'en'),
       count(true, 'sk')
     ],
-    [13, 11, 14, 11, 17, 12, 16]
+    [13, 11, 14, 11, 18, 12, 16]
   );
   for (const s of KIDS.sets) for (const [k] of s.spiele) assert.ok(KIDS.help[k][s.liest ? 1 : 0], `${s.id} ${k}`);
 });
@@ -120,6 +120,7 @@ test('Spielplatz: Rätsel gehen auf, Bingo und Schatzsuche haben genug Aufgaben'
           assert.ok(!(pics.includes('🍎') && pics.some(p => typeof p === 'number')), info);
         }
         if (s.t === 'bingo') assert.ok(new Set(s.w).size === 9 && s.order.length === 9, info);
+        if (['bingo', 'missing'].includes(s.t)) assert.ok(!s.w.some(w => set.vague?.includes(w)), info);
         if (s.t === 'secret')
           assert.ok(
             s.keys.every(c => s.abc.includes(c)),

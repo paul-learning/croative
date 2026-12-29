@@ -91,7 +91,8 @@
         ['My things', '🎸', ['e4']],
         ['Numbers', '🔟', ['e5']],
         ['Animals', '🐾', ['e8']],
-        ['Food', '🍎', ['e9']]
+        ['Food', '🍎', ['e9']],
+        ['Family', '🏠', ['e20']]
       ]
     },
     // Ohne Lesen steht der Name nur für Vorlesehilfen da
@@ -139,6 +140,8 @@
         // Für Schatten: Themen mit klaren Formen. Käse sähe aus wie Torte.
         shapes: ['Tiere', 'Essen'],
         shapeless: ['sir', 'es:queso', 'en:cheese'],
+        // Für Bingo und „Was fehlt?“: Auf dem Bild allein nicht von Mutter, Vater oder Bruder zu unterscheiden
+        vague: ['en:aunt', 'en:uncle', 'en:cousin'],
         // Für Aufräumen: Wörter, die auch zum Essen passen, und Kisten, in die dasselbe gehören könnte
         unsure: ['en:orange', 'en:fish', 'es:naranja', 'es:pez', 'narančasta', 'riba'],
         clash: [
