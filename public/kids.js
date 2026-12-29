@@ -151,7 +151,9 @@ const createKids = app => {
     if (p[0] === '@') return KidsArt.thing(p.slice(1));
     return `<span class="k-e">${p}</span>`;
   }
-  const hr = t => `<b lang="${code(t)}">${esc(plain(t))}</b>`;
+  // long: Wörter wie „grandmother“ passen in drei Spalten nur kleiner auf die Karte. Deutsche werden getrennt.
+  const hr = t =>
+    `<b lang="${code(t)}"${code(t) !== 'de' && /[^\s-]{11}/.test(plain(t)) ? ' class="long"' : ''}>${esc(plain(t))}</b>`;
   // Taste mit Aktion a und Wert x. label ist nur für Vorlesehilfen und steht nicht auf dem Bildschirm.
   const btn = (a, x, body, c = '', label = '', off = false) =>
     `<button data-kid="${a}" data-x="${esc(x)}" class="${c}" ${label ? `aria-label="${esc(label)}"` : ''} ${off ? 'disabled' : ''}>${body}</button>`;

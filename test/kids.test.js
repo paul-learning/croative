@@ -29,7 +29,7 @@ test('jedes Fach hat seine Sets mit und ohne Lesen, jede Anleitung ist da', () =
       count(false, 'en'),
       count(true, 'sk')
     ],
-    [13, 11, 14, 11, 17, 12, 16]
+    [13, 11, 14, 11, 18, 12, 16]
   );
   for (const s of KIDS.sets) for (const [k] of s.spiele) assert.ok(KIDS.help[k][s.liest ? 1 : 0], `${s.id} ${k}`);
 });

@@ -98,7 +98,7 @@ for (const [name, reads, ids, lang] of [
   ['Tin', false, [...upTo('k', 5), ...withNr('k', PICTURES)]],
   ['Lea', true, [...upTo('eg', 6), ...withNr('eg', READ)], 'Spanisch'],
   ['Tin', false, [...upTo('ek', 5), ...withNr('ek', PICTURES)], 'Spanisch'],
-  ['Lea', true, [...upTo('e', 9), ...withNr('e', READ)], 'Englisch'],
+  ['Lea', true, [...upTo('e', 9), 'e20', ...withNr('e', READ)], 'Englisch'],
   ['Tin', false, [...upTo('ak', 6), ...withNr('ak', PICTURES)], 'Englisch'],
   ['Lea', true, [...upTo('sk', 9), 'sk16', ...withNr('sk', [10, 11, 12, 13, 14, 15])], 'Sachkunde']
 ])

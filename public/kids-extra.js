@@ -91,7 +91,8 @@
         ['My things', '🎸', ['e4']],
         ['Numbers', '🔟', ['e5']],
         ['Animals', '🐾', ['e8']],
-        ['Food', '🍎', ['e9']]
+        ['Food', '🍎', ['e9']],
+        ['Family', '🏠', ['e20']]
       ]
     },
     // Ohne Lesen steht der Name nur für Vorlesehilfen da
