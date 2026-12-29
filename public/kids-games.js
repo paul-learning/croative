@@ -198,6 +198,9 @@ const createKidsGames = KIDS => {
     return s.w.filter(w => !drop(w));
   }
 
+  // Nur Wörter, die man am Bild allein erkennt
+  const clear = (s, list) => list.filter(w => !s.vague?.includes(w));
+
   // Jede Funktion liefert n Aufgaben. n fehlt, wenn es immer genau eine ist.
   // weak: Wörter und Fragen, die beim letzten Mal nicht auf Anhieb geklappt haben. Der Spielplatz nimmt sie bevorzugt.
   const MAKE = {
@@ -363,9 +366,9 @@ const createKidsGames = KIDS => {
     bingo: (s, n, weak) =>
       pick(s.topics, n).map(([, , list]) => {
         // Kleine Themen mit anderen Wörtern auf neun Felder auffüllen
-        const own = favour(list, 9, weak);
+        const own = favour(clear(s, list), 9, weak);
         const more = pick(
-          noTwins(s, list).filter(w => !list.includes(w)),
+          clear(s, noTwins(s, list)).filter(w => !list.includes(w)),
           9 - own.length
         );
         const w = shuffle([...own, ...more]);
@@ -444,10 +447,10 @@ const createKidsGames = KIDS => {
           }),
     missing: (s, n, weak) =>
       Array.from({ length: n }, () => {
-        const [, , list] = pick(
-          s.topics.filter(t => t[2].length > 5),
+        const [list] = pick(
+          s.topics.map(t => clear(s, t[2])).filter(l => l.length > 5),
           1
-        )[0];
+        );
         const w = favour(list, s.liest ? 6 : 4, weak),
           a = w.find(x => weak.includes(x)) || w[0];
         // Zur Wahl stehen auch Wörter, deren Bild noch da ist. Man muss sie also lesen.

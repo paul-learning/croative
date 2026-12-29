@@ -120,6 +120,7 @@ test('Spielplatz: Rätsel gehen auf, Bingo und Schatzsuche haben genug Aufgaben'
           assert.ok(!(pics.includes('🍎') && pics.some(p => typeof p === 'number')), info);
         }
         if (s.t === 'bingo') assert.ok(new Set(s.w).size === 9 && s.order.length === 9, info);
+        if (['bingo', 'missing'].includes(s.t)) assert.ok(!s.w.some(w => set.vague?.includes(w)), info);
         if (s.t === 'secret')
           assert.ok(
             s.keys.every(c => s.abc.includes(c)),

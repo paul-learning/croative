@@ -140,6 +140,8 @@
         // Für Schatten: Themen mit klaren Formen. Käse sähe aus wie Torte.
         shapes: ['Tiere', 'Essen'],
         shapeless: ['sir', 'es:queso', 'en:cheese'],
+        // Für Bingo und „Was fehlt?“: Auf dem Bild allein nicht von Mutter, Vater oder Bruder zu unterscheiden
+        vague: ['en:aunt', 'en:uncle', 'en:cousin'],
         // Für Aufräumen: Wörter, die auch zum Essen passen, und Kisten, in die dasselbe gehören könnte
         unsure: ['en:orange', 'en:fish', 'es:naranja', 'es:pez', 'narančasta', 'riba'],
         clash: [
